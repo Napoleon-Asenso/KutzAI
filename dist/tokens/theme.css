@@ -1,0 +1,331 @@
+/* ==========================================================================
+   THEME
+   Generated from token.css by build-tokens.js
+   Collection: Theme
+   Modes: light, dark
+   Tokens: 48
+   Do not edit by hand - rerun the build script instead.
+   ========================================================================== */
+
+/* Light (default) */
+
+:root {
+  color-scheme: light;
+
+  /* primary */
+  --theme-color-primary: var(--primitives-color-primary-40);
+  --theme-color-on-primary: var(--primitives-color-primary-99);
+  --theme-color-primary-container: var(--primitives-color-primary-90);
+  --theme-color-on-primary-container: var(--primitives-color-primary-30);
+
+  /* secondary */
+  --theme-color-secondary: var(--primitives-color-key-secondary);
+  --theme-color-on-secondary: var(--primitives-color-secondary-99);
+  --theme-color-secondary-container: var(--primitives-color-secondary-90);
+  --theme-color-on-secondary-container: var(--primitives-color-secondary-30);
+
+  /* tertiary */
+  --theme-color-tertiary: var(--primitives-color-key-tertiary);
+  --theme-color-on-tertiary: var(--primitives-color-tertiary-99);
+  --theme-color-tertiary-container: var(--primitives-color-tertiary-90);
+  --theme-color-on-tertiary-container: var(--primitives-color-tertiary-30);
+
+  /* error */
+  --theme-color-error: var(--primitives-color-key-error);
+  --theme-color-on-error: var(--primitives-color-error-99);
+  --theme-color-error-container: var(--primitives-color-error-90);
+  --theme-color-on-error-container: var(--primitives-color-error-30);
+
+  /* warning */
+  --theme-color-warning: var(--primitives-color-key-warning);
+  --theme-color-on-warning: var(--primitives-color-warning-99);
+  --theme-color-warning-container: var(--primitives-color-warning-90);
+  --theme-color-on-warning-container: var(--primitives-color-warning-20);
+
+  /* success */
+  --theme-color-success: var(--primitives-color-key-success);
+  --theme-color-on-success: var(--primitives-color-success-99);
+  --theme-color-success-container: var(--primitives-color-success-90);
+  --theme-color-on-success-container: var(--primitives-color-success-20);
+
+  /* surface */
+  --theme-color-surface: var(--primitives-color-neutral-98);
+  --theme-color-on-surface: var(--primitives-color-neutral-10);
+  --theme-color-surface-variant: var(--primitives-color-neutral-variant-90);
+  --theme-color-on-surface-variant: var(--primitives-color-neutral-variant-30);
+  --theme-color-surface-container-highest: var(--primitives-color-neutral-90);
+  --theme-color-surface-container-high: var(--primitives-color-neutral-92);
+  --theme-color-surface-container: var(--primitives-color-neutral-94);
+  --theme-color-surface-container-low: var(--primitives-color-neutral-96);
+  --theme-color-surface-container-lowest: var(--primitives-color-neutral-99);
+  --theme-color-surface-tint: var(--primitives-color-primary-40);
+  --theme-color-surface-bright: var(--primitives-color-neutral-98);
+  --theme-color-surface-dim: var(--primitives-color-neutral-90);
+
+  /* inverse */
+  --theme-color-inverse-surface: var(--primitives-color-neutral-20);
+  --theme-color-inverse-on-surface: var(--primitives-color-neutral-95);
+  --theme-color-inverse-primary: var(--primitives-color-primary-80);
+
+  /* outline */
+  --theme-color-outline: var(--primitives-color-neutral-variant-50);
+  --theme-color-outline-variant: var(--primitives-color-neutral-variant-80);
+
+  /* scrim */
+  --theme-color-scrim: var(--primitives-color-neutral-10);
+
+  /* shadow */
+  --theme-color-shadow: var(--primitives-color-neutral-10);
+
+  /* state */
+  --theme-color-state-disabled-content: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-content-opacity), transparent);
+  --theme-color-state-disabled-container: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-container-opacity), transparent);
+  --theme-color-state-focus-indicator: var(--theme-color-secondary);
+
+  /* elevation */
+  --theme-color-elevation-shadow-key: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-key-opacity), transparent);
+  --theme-color-elevation-shadow-ambient: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-ambient-opacity), transparent);
+}
+
+/* Dark - follows the browser or OS color scheme */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    /* primary */
+    --theme-color-primary: var(--primitives-color-primary-80);
+    --theme-color-on-primary: var(--primitives-color-primary-20);
+    --theme-color-primary-container: var(--primitives-color-primary-30);
+    --theme-color-on-primary-container: var(--primitives-color-primary-90);
+
+    /* secondary */
+    --theme-color-secondary: var(--primitives-color-secondary-80);
+    --theme-color-on-secondary: var(--primitives-color-secondary-20);
+    --theme-color-secondary-container: var(--primitives-color-secondary-30);
+    --theme-color-on-secondary-container: var(--primitives-color-secondary-90);
+
+    /* tertiary */
+    --theme-color-tertiary: var(--primitives-color-tertiary-80);
+    --theme-color-on-tertiary: var(--primitives-color-tertiary-20);
+    --theme-color-tertiary-container: var(--primitives-color-tertiary-30);
+    --theme-color-on-tertiary-container: var(--primitives-color-tertiary-90);
+
+    /* error */
+    --theme-color-error: var(--primitives-color-error-80);
+    --theme-color-on-error: var(--primitives-color-error-20);
+    --theme-color-error-container: var(--primitives-color-error-30);
+    --theme-color-on-error-container: var(--primitives-color-error-90);
+
+    /* warning */
+    --theme-color-warning: var(--primitives-color-warning-80);
+    --theme-color-on-warning: var(--primitives-color-warning-20);
+    --theme-color-warning-container: var(--primitives-color-warning-20);
+    --theme-color-on-warning-container: var(--primitives-color-warning-90);
+
+    /* success */
+    --theme-color-success: var(--primitives-color-success-80);
+    --theme-color-on-success: var(--primitives-color-success-20);
+    --theme-color-success-container: var(--primitives-color-success-30);
+    --theme-color-on-success-container: var(--primitives-color-success-95);
+
+    /* surface */
+    --theme-color-surface: var(--primitives-color-neutral-6);
+    --theme-color-on-surface: var(--primitives-color-neutral-90);
+    --theme-color-surface-variant: var(--primitives-color-neutral-variant-30);
+    --theme-color-on-surface-variant: var(--primitives-color-neutral-variant-80);
+    --theme-color-surface-container-highest: var(--primitives-color-neutral-22);
+    --theme-color-surface-container-high: var(--primitives-color-neutral-17);
+    --theme-color-surface-container: var(--primitives-color-neutral-12);
+    --theme-color-surface-container-low: var(--primitives-color-neutral-10);
+    --theme-color-surface-container-lowest: var(--primitives-color-neutral-4);
+    --theme-color-surface-tint: var(--primitives-color-primary-80);
+    --theme-color-surface-bright: var(--primitives-color-neutral-24);
+    --theme-color-surface-dim: var(--primitives-color-neutral-6);
+
+    /* inverse */
+    --theme-color-inverse-surface: var(--primitives-color-neutral-90);
+    --theme-color-inverse-on-surface: var(--primitives-color-neutral-20);
+    --theme-color-inverse-primary: var(--primitives-color-primary-40);
+
+    /* outline */
+    --theme-color-outline: var(--primitives-color-neutral-variant-60);
+    --theme-color-outline-variant: var(--primitives-color-neutral-variant-30);
+
+    /* scrim */
+    --theme-color-scrim: var(--primitives-color-neutral-90);
+
+    /* shadow */
+    --theme-color-shadow: var(--primitives-color-neutral-90);
+
+    /* state */
+    --theme-color-state-disabled-content: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-content-opacity), transparent);
+    --theme-color-state-disabled-container: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-container-opacity), transparent);
+    --theme-color-state-focus-indicator: var(--theme-color-secondary);
+
+    /* elevation */
+    --theme-color-elevation-shadow-key: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-key-opacity), transparent);
+    --theme-color-elevation-shadow-ambient: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-ambient-opacity), transparent);
+  }
+}
+
+/* Light - explicit override for a future in-app theme switch */
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* primary */
+  --theme-color-primary: var(--primitives-color-primary-40);
+  --theme-color-on-primary: var(--primitives-color-primary-99);
+  --theme-color-primary-container: var(--primitives-color-primary-90);
+  --theme-color-on-primary-container: var(--primitives-color-primary-30);
+
+  /* secondary */
+  --theme-color-secondary: var(--primitives-color-key-secondary);
+  --theme-color-on-secondary: var(--primitives-color-secondary-99);
+  --theme-color-secondary-container: var(--primitives-color-secondary-90);
+  --theme-color-on-secondary-container: var(--primitives-color-secondary-30);
+
+  /* tertiary */
+  --theme-color-tertiary: var(--primitives-color-key-tertiary);
+  --theme-color-on-tertiary: var(--primitives-color-tertiary-99);
+  --theme-color-tertiary-container: var(--primitives-color-tertiary-90);
+  --theme-color-on-tertiary-container: var(--primitives-color-tertiary-30);
+
+  /* error */
+  --theme-color-error: var(--primitives-color-key-error);
+  --theme-color-on-error: var(--primitives-color-error-99);
+  --theme-color-error-container: var(--primitives-color-error-90);
+  --theme-color-on-error-container: var(--primitives-color-error-30);
+
+  /* warning */
+  --theme-color-warning: var(--primitives-color-key-warning);
+  --theme-color-on-warning: var(--primitives-color-warning-99);
+  --theme-color-warning-container: var(--primitives-color-warning-90);
+  --theme-color-on-warning-container: var(--primitives-color-warning-20);
+
+  /* success */
+  --theme-color-success: var(--primitives-color-key-success);
+  --theme-color-on-success: var(--primitives-color-success-99);
+  --theme-color-success-container: var(--primitives-color-success-90);
+  --theme-color-on-success-container: var(--primitives-color-success-20);
+
+  /* surface */
+  --theme-color-surface: var(--primitives-color-neutral-98);
+  --theme-color-on-surface: var(--primitives-color-neutral-10);
+  --theme-color-surface-variant: var(--primitives-color-neutral-variant-90);
+  --theme-color-on-surface-variant: var(--primitives-color-neutral-variant-30);
+  --theme-color-surface-container-highest: var(--primitives-color-neutral-90);
+  --theme-color-surface-container-high: var(--primitives-color-neutral-92);
+  --theme-color-surface-container: var(--primitives-color-neutral-94);
+  --theme-color-surface-container-low: var(--primitives-color-neutral-96);
+  --theme-color-surface-container-lowest: var(--primitives-color-neutral-99);
+  --theme-color-surface-tint: var(--primitives-color-primary-40);
+  --theme-color-surface-bright: var(--primitives-color-neutral-98);
+  --theme-color-surface-dim: var(--primitives-color-neutral-90);
+
+  /* inverse */
+  --theme-color-inverse-surface: var(--primitives-color-neutral-20);
+  --theme-color-inverse-on-surface: var(--primitives-color-neutral-95);
+  --theme-color-inverse-primary: var(--primitives-color-primary-80);
+
+  /* outline */
+  --theme-color-outline: var(--primitives-color-neutral-variant-50);
+  --theme-color-outline-variant: var(--primitives-color-neutral-variant-80);
+
+  /* scrim */
+  --theme-color-scrim: var(--primitives-color-neutral-10);
+
+  /* shadow */
+  --theme-color-shadow: var(--primitives-color-neutral-10);
+
+  /* state */
+  --theme-color-state-disabled-content: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-content-opacity), transparent);
+  --theme-color-state-disabled-container: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-container-opacity), transparent);
+  --theme-color-state-focus-indicator: var(--theme-color-secondary);
+
+  /* elevation */
+  --theme-color-elevation-shadow-key: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-key-opacity), transparent);
+  --theme-color-elevation-shadow-ambient: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-ambient-opacity), transparent);
+}
+
+/* Dark - explicit override for a future in-app theme switch */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* primary */
+  --theme-color-primary: var(--primitives-color-primary-80);
+  --theme-color-on-primary: var(--primitives-color-primary-20);
+  --theme-color-primary-container: var(--primitives-color-primary-30);
+  --theme-color-on-primary-container: var(--primitives-color-primary-90);
+
+  /* secondary */
+  --theme-color-secondary: var(--primitives-color-secondary-80);
+  --theme-color-on-secondary: var(--primitives-color-secondary-20);
+  --theme-color-secondary-container: var(--primitives-color-secondary-30);
+  --theme-color-on-secondary-container: var(--primitives-color-secondary-90);
+
+  /* tertiary */
+  --theme-color-tertiary: var(--primitives-color-tertiary-80);
+  --theme-color-on-tertiary: var(--primitives-color-tertiary-20);
+  --theme-color-tertiary-container: var(--primitives-color-tertiary-30);
+  --theme-color-on-tertiary-container: var(--primitives-color-tertiary-90);
+
+  /* error */
+  --theme-color-error: var(--primitives-color-error-80);
+  --theme-color-on-error: var(--primitives-color-error-20);
+  --theme-color-error-container: var(--primitives-color-error-30);
+  --theme-color-on-error-container: var(--primitives-color-error-90);
+
+  /* warning */
+  --theme-color-warning: var(--primitives-color-warning-80);
+  --theme-color-on-warning: var(--primitives-color-warning-20);
+  --theme-color-warning-container: var(--primitives-color-warning-20);
+  --theme-color-on-warning-container: var(--primitives-color-warning-90);
+
+  /* success */
+  --theme-color-success: var(--primitives-color-success-80);
+  --theme-color-on-success: var(--primitives-color-success-20);
+  --theme-color-success-container: var(--primitives-color-success-30);
+  --theme-color-on-success-container: var(--primitives-color-success-95);
+
+  /* surface */
+  --theme-color-surface: var(--primitives-color-neutral-6);
+  --theme-color-on-surface: var(--primitives-color-neutral-90);
+  --theme-color-surface-variant: var(--primitives-color-neutral-variant-30);
+  --theme-color-on-surface-variant: var(--primitives-color-neutral-variant-80);
+  --theme-color-surface-container-highest: var(--primitives-color-neutral-22);
+  --theme-color-surface-container-high: var(--primitives-color-neutral-17);
+  --theme-color-surface-container: var(--primitives-color-neutral-12);
+  --theme-color-surface-container-low: var(--primitives-color-neutral-10);
+  --theme-color-surface-container-lowest: var(--primitives-color-neutral-4);
+  --theme-color-surface-tint: var(--primitives-color-primary-80);
+  --theme-color-surface-bright: var(--primitives-color-neutral-24);
+  --theme-color-surface-dim: var(--primitives-color-neutral-6);
+
+  /* inverse */
+  --theme-color-inverse-surface: var(--primitives-color-neutral-90);
+  --theme-color-inverse-on-surface: var(--primitives-color-neutral-20);
+  --theme-color-inverse-primary: var(--primitives-color-primary-40);
+
+  /* outline */
+  --theme-color-outline: var(--primitives-color-neutral-variant-60);
+  --theme-color-outline-variant: var(--primitives-color-neutral-variant-30);
+
+  /* scrim */
+  --theme-color-scrim: var(--primitives-color-neutral-90);
+
+  /* shadow */
+  --theme-color-shadow: var(--primitives-color-neutral-90);
+
+  /* state */
+  --theme-color-state-disabled-content: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-content-opacity), transparent);
+  --theme-color-state-disabled-container: color-mix(in srgb, var(--theme-color-on-surface) var(--semantics-state-disabled-container-opacity), transparent);
+  --theme-color-state-focus-indicator: var(--theme-color-secondary);
+
+  /* elevation */
+  --theme-color-elevation-shadow-key: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-key-opacity), transparent);
+  --theme-color-elevation-shadow-ambient: color-mix(in srgb, var(--theme-color-shadow) var(--semantics-elevation-shadow-ambient-opacity), transparent);
+}
+

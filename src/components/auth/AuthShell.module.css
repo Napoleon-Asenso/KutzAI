@@ -1,0 +1,85 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--semantics-spacing-24) var(--semantics-spacing-16);
+  background-color: var(--theme-color-surface);
+  gap: var(--semantics-spacing-24);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--semantics-spacing-12);
+  font-size: var(--semantics-typography-title-large-font-size);
+  line-height: var(--semantics-typography-title-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  color: var(--theme-color-primary);
+}
+
+.cardWrap {
+  width: 100%;
+  max-width: calc(var(--semantics-layout-adaptive-supporting-pane-width) + var(--semantics-spacing-32));
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-8);
+  margin-bottom: var(--semantics-spacing-24);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--semantics-typography-headline-medium-font-size);
+  line-height: var(--semantics-typography-headline-medium-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  letter-spacing: var(--semantics-typography-headline-letter-spacing);
+  color: var(--theme-color-on-surface);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: var(--semantics-typography-body-medium-font-size);
+  line-height: var(--semantics-typography-body-medium-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-16);
+}
+
+.errorBanner {
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-medium);
+  background-color: var(--theme-color-error-container);
+  color: var(--theme-color-on-error-container);
+  font-size: var(--semantics-typography-body-medium-font-size);
+  line-height: var(--semantics-typography-body-medium-line-height);
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-4);
+}
+
+.errorMeta {
+  font-size: var(--semantics-typography-label-small-font-size);
+  line-height: var(--semantics-typography-label-small-line-height);
+  opacity: 0.85;
+}
+
+.footer {
+  margin-top: var(--semantics-spacing-20);
+  text-align: center;
+  font-size: var(--semantics-typography-body-medium-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.footerLink {
+  color: var(--theme-color-primary);
+  font-weight: var(--semantics-typography-font-style-medium);
+  text-decoration: underline;
+}

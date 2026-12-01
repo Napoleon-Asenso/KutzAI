@@ -1,0 +1,83 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-16);
+  margin-bottom: var(--semantics-spacing-32);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--semantics-typography-headline-large-font-size);
+  line-height: var(--semantics-typography-headline-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  letter-spacing: var(--semantics-typography-headline-letter-spacing);
+}
+
+.subtitle {
+  margin: var(--semantics-spacing-4) 0 0 0;
+  font-size: var(--semantics-typography-body-medium-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.emptyCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--semantics-spacing-16);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: var(--semantics-typography-headline-small-font-size);
+  line-height: var(--semantics-typography-headline-small-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.emptyText {
+  margin: 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
+  font-size: var(--semantics-typography-body-medium-font-size);
+  line-height: var(--semantics-typography-body-medium-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.capabilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--semantics-spacing-16);
+  width: 100%;
+  margin-top: var(--semantics-spacing-8);
+}
+
+.capItem {
+  padding: var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-medium);
+  background-color: var(--theme-color-surface-container-low);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-8);
+}
+
+.capHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--semantics-spacing-8);
+  font-size: var(--semantics-typography-title-small-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.capDesc {
+  margin: 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+@media (max-width: 1199.98px) {
+  .capabilities {
+    grid-template-columns: 1fr;
+  }
+}

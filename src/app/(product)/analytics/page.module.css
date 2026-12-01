@@ -1,0 +1,139 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-16);
+  margin-bottom: var(--semantics-spacing-24);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--semantics-typography-headline-large-font-size);
+  line-height: var(--semantics-typography-headline-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  letter-spacing: var(--semantics-typography-headline-letter-spacing);
+}
+
+.subtitle {
+  margin: var(--semantics-spacing-4) 0 0 0;
+  font-size: var(--semantics-typography-body-medium-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--semantics-spacing-24);
+  margin-bottom: var(--semantics-spacing-24);
+}
+
+.kpiHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-12);
+  margin-bottom: var(--semantics-spacing-12);
+}
+
+.kpiLabel {
+  font-size: var(--semantics-typography-label-large-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.kpiValue {
+  margin: 0;
+  font-size: var(--semantics-typography-display-small-font-size);
+  line-height: var(--semantics-typography-display-small-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.kpiMeta {
+  margin: var(--semantics-spacing-8) 0 0 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.mainRow {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--semantics-spacing-24);
+  margin-bottom: var(--semantics-spacing-24);
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-12);
+  margin-bottom: var(--semantics-spacing-20);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--semantics-typography-title-large-font-size);
+  line-height: var(--semantics-typography-title-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.cardSubtitle {
+  margin: var(--semantics-spacing-4) 0 0 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.emptyChart {
+  min-height: calc(var(--semantics-spacing-76) * 3);
+  border-radius: var(--semantics-shape-corner-medium);
+  border: var(--semantics-spacing-1) dashed var(--theme-color-outline-variant);
+  background-color: var(--theme-color-surface-container-low);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--semantics-spacing-24);
+  gap: var(--semantics-spacing-8);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.formatList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-16);
+}
+
+.formatItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-8);
+}
+
+.formatMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--semantics-typography-body-medium-font-size);
+}
+
+.progressTrack {
+  width: 100%;
+  height: var(--semantics-spacing-8);
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-surface-container-highest);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-primary);
+}
+
+@media (max-width: 1199.98px) {
+  .kpiRow,
+  .mainRow {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,153 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-16);
+  margin-bottom: var(--semantics-spacing-24);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--semantics-typography-headline-large-font-size);
+  line-height: var(--semantics-typography-headline-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  letter-spacing: var(--semantics-typography-headline-letter-spacing);
+}
+
+.subtitle {
+  margin: var(--semantics-spacing-4) 0 0 0;
+  font-size: var(--semantics-typography-body-medium-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: calc(var(--semantics-spacing-76) * 3) 1fr;
+  gap: var(--semantics-spacing-24);
+  align-items: start;
+}
+
+.subnav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-8);
+}
+
+.subnavLink {
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-medium);
+  font-size: var(--semantics-typography-body-medium-font-size);
+  color: var(--theme-color-on-surface-variant);
+  background-color: var(--theme-color-surface-container-low);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+}
+
+.subnavLink:hover {
+  background-color: var(--theme-color-surface-container);
+  color: var(--theme-color-on-surface);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-24);
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-12);
+  margin-bottom: var(--semantics-spacing-16);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--semantics-typography-title-large-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--semantics-spacing-16);
+}
+
+.fieldBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-4);
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-medium);
+  background-color: var(--theme-color-surface-container-low);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+}
+
+.fieldLabel {
+  font-size: var(--semantics-typography-label-small-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.fieldValue {
+  font-size: var(--semantics-typography-body-medium-font-size);
+  font-weight: var(--semantics-typography-font-style-medium);
+}
+
+.memberList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-12);
+}
+
+.memberRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-12);
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-medium);
+  background-color: var(--theme-color-surface-container-low);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+}
+
+.memberMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-2);
+}
+
+.muted {
+  margin: var(--semantics-spacing-8) 0 0 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.priceValue {
+  margin: 0;
+  font-size: var(--semantics-typography-headline-medium-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.progressTrack {
+  width: 100%;
+  height: var(--semantics-spacing-8);
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-surface-container-highest);
+  overflow: hidden;
+  margin-top: var(--semantics-spacing-8);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-primary);
+}
+
+@media (max-width: 1199.98px) {
+  .grid,
+  .fieldRow {
+    grid-template-columns: 1fr;
+  }
+}

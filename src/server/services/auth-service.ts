@@ -1,0 +1,264 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import bcrypt from "bcryptjs";
+import {
+  CreditTransactionKind,
+  PlanTier,
+  UsagePeriodStatus,
+  WorkspaceRole,
+} from "@prisma/client";
+import { createSession, revokeSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
+import { createCorrelationId, logEvent } from "@/lib/observability/logger";
+import { ActionResult, fail, ok } from "@/lib/validation/errors";
+import { LoginInput, SignupInput } from "@/lib/validation/auth";
+
+function buildWorkspaceSlug(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  const suffix = randomBytes(4).toString("hex");
+  return `${base || "workspace"}-${suffix}`;
+}
+
+export async function registerUser(
+  input: SignupInput
+): Promise<ActionResult<{ redirectTo: string }>> {
+  const correlationId = createCorrelationId();
+  const normalizedEmail = input.email.toLowerCase();
+
+  try {
+    const existing = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+
+    if (existing) {
+      return fail(
+        "AUTH_EMAIL_IN_USE",
+        "An account with this email already exists.",
+        "Sign in with your existing account or use a different email address.",
+        correlationId,
+        { email: "An account with this email already exists." }
+      );
+    }
+
+    const freePlan = await prisma.plan.findUnique({
+      where: { tier: PlanTier.FREE },
+      select: {
+        tier: true,
+        monthlyCredits: true,
+      },
+    });
+
+    if (!freePlan) {
+      logEvent("error", "Free plan missing from Plan table during signup", {
+        correlationId,
+        errorCode: "PLAN_CATALOG_MISSING",
+      });
+      return fail(
+        "PLAN_CATALOG_MISSING",
+        "Account setup is temporarily unavailable.",
+        "Try again shortly or contact support with your reference ID.",
+        correlationId
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(input.password, 12);
+    const now = new Date();
+    const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const initialWorkspaceName = `${input.name.split(" ")[0] || "Personal"}'s Workspace`;
+    const workspaceSlug = buildWorkspaceSlug(initialWorkspaceName);
+
+    const created = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: normalizedEmail,
+          name: input.name,
+          passwordHash,
+          lastLoginAt: now,
+        },
+        select: { id: true },
+      });
+
+      const workspace = await tx.workspace.create({
+        data: {
+          name: initialWorkspaceName,
+          slug: workspaceSlug,
+          ownerId: user.id,
+        },
+        select: { id: true },
+      });
+
+      await tx.membership.create({
+        data: {
+          workspaceId: workspace.id,
+          userId: user.id,
+          role: WorkspaceRole.OWNER,
+        },
+      });
+
+      await tx.creditAccount.create({
+        data: {
+          workspaceId: workspace.id,
+          availableBalance: freePlan.monthlyCredits,
+          reserved: 0,
+          lifetimeGranted: freePlan.monthlyCredits,
+          lifetimeUsed: 0,
+        },
+      });
+
+      await tx.creditTransaction.create({
+        data: {
+          workspaceId: workspace.id,
+          userId: user.id,
+          kind: CreditTransactionKind.GRANT,
+          amount: freePlan.monthlyCredits,
+          reservedDelta: 0,
+          availableAfter: freePlan.monthlyCredits,
+          reservedAfter: 0,
+          reason: "Initial Free plan credit grant on signup",
+          idempotencyKey: `signup-grant:${workspace.id}`,
+        },
+      });
+
+      await tx.usagePeriod.create({
+        data: {
+          workspaceId: workspace.id,
+          planTier: freePlan.tier,
+          periodStart: now,
+          periodEnd,
+          creditsGranted: freePlan.monthlyCredits,
+          status: UsagePeriodStatus.OPEN,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          workspaceId: workspace.id,
+          actorUserId: user.id,
+          action: "workspace.created",
+          targetType: "Workspace",
+          targetId: workspace.id,
+          metadata: { planTier: freePlan.tier },
+        },
+      });
+
+      return { userId: user.id, workspaceId: workspace.id };
+    });
+
+    await createSession(created.userId, created.workspaceId);
+
+    logEvent("info", "User signed up and personal workspace created", {
+      correlationId,
+      userId: created.userId,
+      workspaceId: created.workspaceId,
+    });
+
+    return ok({ redirectTo: "/onboarding" });
+  } catch (err) {
+    logEvent("error", "Signup failed unexpectedly", {
+      correlationId,
+      errorCode: "SIGNUP_FAILED",
+      detail: err instanceof Error ? err.message : "unknown",
+    });
+    return fail(
+      "SIGNUP_FAILED",
+      "We could not create your account right now.",
+      "Please try again in a moment.",
+      correlationId
+    );
+  }
+}
+
+export async function authenticateUser(
+  input: LoginInput
+): Promise<ActionResult<{ redirectTo: string }>> {
+  const correlationId = createCorrelationId();
+  const normalizedEmail = input.email.toLowerCase();
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: {
+        id: true,
+        passwordHash: true,
+        onboardingCompletedAt: true,
+        memberships: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            workspaceId: true,
+            workspace: { select: { deletedAt: true } },
+          },
+        },
+      },
+    });
+
+    if (!user || !user.passwordHash) {
+      return fail(
+        "AUTH_INVALID_CREDENTIALS",
+        "Invalid email or password.",
+        "Check your email and password and try again.",
+        correlationId
+      );
+    }
+
+    const valid = await bcrypt.compare(input.password, user.passwordHash);
+    if (!valid) {
+      return fail(
+        "AUTH_INVALID_CREDENTIALS",
+        "Invalid email or password.",
+        "Check your email and password and try again.",
+        correlationId
+      );
+    }
+
+    const activeMembership = user.memberships.find(
+      (m) => m.workspace.deletedAt === null
+    );
+
+    if (!activeMembership) {
+      return fail(
+        "WORKSPACE_NOT_FOUND",
+        "No active workspace was found for this account.",
+        "Contact support if you believe this is an error.",
+        correlationId
+      );
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    await createSession(user.id, activeMembership.workspaceId);
+
+    logEvent("info", "User signed in", {
+      correlationId,
+      userId: user.id,
+      workspaceId: activeMembership.workspaceId,
+    });
+
+    return ok({
+      redirectTo: user.onboardingCompletedAt ? "/dashboard" : "/onboarding",
+    });
+  } catch (err) {
+    logEvent("error", "Login failed unexpectedly", {
+      correlationId,
+      errorCode: "LOGIN_FAILED",
+      detail: err instanceof Error ? err.message : "unknown",
+    });
+    return fail(
+      "LOGIN_FAILED",
+      "We could not sign you in right now.",
+      "Please try again in a moment.",
+      correlationId
+    );
+  }
+}
+
+export async function signOutUser(): Promise<void> {
+  await revokeSession();
+}

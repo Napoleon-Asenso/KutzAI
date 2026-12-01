@@ -1,0 +1,130 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-24);
+  margin-bottom: var(--semantics-spacing-24);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--semantics-typography-headline-large-font-size);
+  line-height: var(--semantics-typography-headline-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  letter-spacing: var(--semantics-typography-headline-letter-spacing);
+}
+
+.subtitle {
+  margin: var(--semantics-spacing-4) 0 0 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
+  font-size: var(--semantics-typography-body-medium-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.quotaBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-8);
+  min-width: calc(var(--semantics-spacing-76) * 3);
+}
+
+.quotaLabel {
+  font-size: var(--semantics-typography-label-small-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.quotaValue {
+  font-size: var(--semantics-typography-body-medium-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.uploadRow {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--semantics-spacing-24);
+  margin-bottom: var(--semantics-spacing-32);
+}
+
+.dropzone {
+  border: var(--semantics-spacing-1) dashed var(--theme-color-outline);
+  border-radius: var(--semantics-shape-corner-large);
+  background-color: var(--theme-color-surface-container-low);
+  padding: var(--semantics-spacing-36) var(--semantics-spacing-24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--semantics-spacing-12);
+}
+
+.dropIcon {
+  width: var(--semantics-spacing-56);
+  height: var(--semantics-spacing-56);
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-surface-container-high);
+  color: var(--theme-color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dropTitle {
+  margin: 0;
+  font-size: var(--semantics-typography-title-large-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.dropDesc {
+  margin: 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width));
+  font-size: var(--semantics-typography-body-small-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.filtersTitle {
+  margin: 0 0 var(--semantics-spacing-16) 0;
+  font-size: var(--semantics-typography-title-medium-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.filterLabel {
+  display: block;
+  margin: var(--semantics-spacing-12) 0 var(--semantics-spacing-8) 0;
+  font-size: var(--semantics-typography-label-small-font-size);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--semantics-spacing-8);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-12);
+  margin-bottom: var(--semantics-spacing-16);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--semantics-typography-title-large-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.assetGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--semantics-spacing-24);
+}
+
+@media (max-width: 1199.98px) {
+  .uploadRow,
+  .assetGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,10 @@
+/* ==========================================================================
+   DESIGN TOKENS - ENTRY POINT
+   Generated from token.css by build-tokens.js
+   Import this file once, before application styles.
+   ========================================================================== */
+
+@import "./primitives.css";
+@import "./semantics.css";
+@import "./theme.css";
+@import "./highcharts.css";

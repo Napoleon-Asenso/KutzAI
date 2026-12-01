@@ -1,0 +1,227 @@
+/* ==========================================================================
+   PRIMITIVES
+   Generated from token.css by build-tokens.js
+   Collection: Primitives
+   Modes: default
+   Tokens: 192
+   Do not edit by hand - rerun the build script instead.
+   ========================================================================== */
+
+:root {
+  /* color / key */
+  --primitives-color-key-primary: #5b28c2;
+  --primitives-color-key-secondary: #a828c2;
+  --primitives-color-key-tertiary: #2842c2;
+  --primitives-color-key-neutral: #050407;
+  --primitives-color-key-neutral-variant: #08050c;
+  --primitives-color-key-error: #c2282b;
+  --primitives-color-key-warning: #ddcc13;
+  --primitives-color-key-success: #28c23f;
+
+  /* color / primary */
+  --primitives-color-primary-100: #ffffff;
+  --primitives-color-primary-99: #fcfbfe;
+  --primitives-color-primary-98: #f9f7fd;
+  --primitives-color-primary-95: #efeafb;
+  --primitives-color-primary-90: #e0d5f6;
+  --primitives-color-primary-80: #c1aaee;
+  --primitives-color-primary-70: #a280e5;
+  --primitives-color-primary-60: #8356dc;
+  --primitives-color-primary-50: #642cd3;
+  --primitives-color-primary-40: #5b28c2;
+  --primitives-color-primary-30: #3c1a7f;
+  --primitives-color-primary-20: #281155;
+  --primitives-color-primary-10: #14092a;
+  --primitives-color-primary-0: #000000;
+
+  /* color / secondary */
+  --primitives-color-secondary-100: #ffffff;
+  --primitives-color-secondary-99: #fefbfe;
+  --primitives-color-secondary-98: #fcf7fd;
+  --primitives-color-secondary-95: #f8eafb;
+  --primitives-color-secondary-90: #f1d5f6;
+  --primitives-color-secondary-80: #e2aaee;
+  --primitives-color-secondary-70: #d480e5;
+  --primitives-color-secondary-60: #c556dc;
+  --primitives-color-secondary-50: #b72cd3;
+  --primitives-color-secondary-40: #a828c2;
+  --primitives-color-secondary-30: #6e1a7f;
+  --primitives-color-secondary-20: #491155;
+  --primitives-color-secondary-10: #25092a;
+  --primitives-color-secondary-0: #000000;
+
+  /* color / tertiary */
+  --primitives-color-tertiary-100: #ffffff;
+  --primitives-color-tertiary-99: #fbfbfe;
+  --primitives-color-tertiary-98: #f7f8fd;
+  --primitives-color-tertiary-95: #eaedfb;
+  --primitives-color-tertiary-90: #d5daf6;
+  --primitives-color-tertiary-80: #aab6ee;
+  --primitives-color-tertiary-70: #8091e5;
+  --primitives-color-tertiary-60: #566ddc;
+  --primitives-color-tertiary-50: #2c48d3;
+  --primitives-color-tertiary-40: #2842c2;
+  --primitives-color-tertiary-30: #1a2b7f;
+  --primitives-color-tertiary-20: #111d55;
+  --primitives-color-tertiary-10: #090e2a;
+  --primitives-color-tertiary-0: #000000;
+
+  /* color / neutral */
+  --primitives-color-neutral-100: #ffffff;
+  --primitives-color-neutral-99: #fcfcfd;
+  --primitives-color-neutral-98: #f9f9fb;
+  --primitives-color-neutral-96: #f4f2f7;
+  --primitives-color-neutral-95: #f1eff5;
+  --primitives-color-neutral-94: #eeecf4;
+  --primitives-color-neutral-92: #e9e5f0;
+  --primitives-color-neutral-90: #e3dfec;
+  --primitives-color-neutral-80: #c8bfd9;
+  --primitives-color-neutral-70: #ac9fc6;
+  --primitives-color-neutral-60: #907fb3;
+  --primitives-color-neutral-50: #755fa0;
+  --primitives-color-neutral-40: #050407;
+  --primitives-color-neutral-30: #463960;
+  --primitives-color-neutral-24: #382e4d;
+  --primitives-color-neutral-22: #332a46;
+  --primitives-color-neutral-20: #1a1523;
+  --primitives-color-neutral-17: #282036;
+  --primitives-color-neutral-12: #1c1726;
+  --primitives-color-neutral-10: #171320;
+  --primitives-color-neutral-6: #0e0b13;
+  --primitives-color-neutral-4: #09080d;
+  --primitives-color-neutral-0: #000000;
+
+  /* color / neutral-variant */
+  --primitives-color-neutral-variant-100: #ffffff;
+  --primitives-color-neutral-variant-99: #fcfbfd;
+  --primitives-color-neutral-variant-98: #f9f8fc;
+  --primitives-color-neutral-variant-95: #f1edf7;
+  --primitives-color-neutral-variant-92: #e8e3f2;
+  --primitives-color-neutral-variant-90: #e2dcef;
+  --primitives-color-neutral-variant-80: #c5b8e0;
+  --primitives-color-neutral-variant-70: #a995d0;
+  --primitives-color-neutral-variant-60: #8c72c0;
+  --primitives-color-neutral-variant-50: #6f4eb1;
+  --primitives-color-neutral-variant-40: #08050c;
+  --primitives-color-neutral-variant-30: #211735;
+  --primitives-color-neutral-variant-20: #1b132a;
+  --primitives-color-neutral-variant-10: #161023;
+  --primitives-color-neutral-variant-0: #000000;
+
+  /* color / error */
+  --primitives-color-error-100: #ffffff;
+  --primitives-color-error-99: #fefbfb;
+  --primitives-color-error-98: #fdf7f7;
+  --primitives-color-error-95: #fbeaea;
+  --primitives-color-error-90: #f6d5d5;
+  --primitives-color-error-80: #eeaaac;
+  --primitives-color-error-70: #e58082;
+  --primitives-color-error-60: #dc5658;
+  --primitives-color-error-50: #d32c2e;
+  --primitives-color-error-40: #c2282b;
+  --primitives-color-error-30: #7f1a1c;
+  --primitives-color-error-20: #551113;
+  --primitives-color-error-10: #2a0909;
+  --primitives-color-error-0: #000000;
+
+  /* color / warning */
+  --primitives-color-warning-100: #ffffff;
+  --primitives-color-warning-99: #fffefa;
+  --primitives-color-warning-98: #fefdf6;
+  --primitives-color-warning-95: #fdfbe8;
+  --primitives-color-warning-90: #fbf7d0;
+  --primitives-color-warning-80: #f7f0a1;
+  --primitives-color-warning-70: #f3e872;
+  --primitives-color-warning-60: #efe043;
+  --primitives-color-warning-50: #ebd914;
+  --primitives-color-warning-40: #ddcc13;
+  --primitives-color-warning-30: #8d820c;
+  --primitives-color-warning-20: #5e5708;
+  --primitives-color-warning-10: #2f2b04;
+  --primitives-color-warning-0: #000000;
+
+  /* color / success */
+  --primitives-color-success-100: #ffffff;
+  --primitives-color-success-99: #fbfefb;
+  --primitives-color-success-98: #f7fdf8;
+  --primitives-color-success-95: #eafbec;
+  --primitives-color-success-90: #d5f6da;
+  --primitives-color-success-80: #aaeeb5;
+  --primitives-color-success-70: #80e58f;
+  --primitives-color-success-60: #56dc6a;
+  --primitives-color-success-50: #2cd345;
+  --primitives-color-success-40: #28c23f;
+  --primitives-color-success-30: #1a7f29;
+  --primitives-color-success-20: #11551c;
+  --primitives-color-success-10: #092a0e;
+  --primitives-color-success-0: #000000;
+
+  /* number */
+  --primitives-number-minus-2: -2;
+  --primitives-number-minus-1-5: -1.5;
+  --primitives-number-minus-1: -1;
+  --primitives-number-minus-0-5: -0.5;
+  --primitives-number-0: 0;
+  --primitives-number-1: 1;
+  --primitives-number-2: 2;
+  --primitives-number-3: 3;
+  --primitives-number-4: 4;
+  --primitives-number-6: 6;
+  --primitives-number-8: 8;
+  --primitives-number-10: 10;
+  --primitives-number-11: 11;
+  --primitives-number-12: 12;
+  --primitives-number-14: 14;
+  --primitives-number-15: 15;
+  --primitives-number-16: 16;
+  --primitives-number-16-5: 16.5;
+  --primitives-number-18: 18;
+  --primitives-number-20: 20;
+  --primitives-number-21: 21;
+  --primitives-number-22: 22;
+  --primitives-number-24: 24;
+  --primitives-number-26: 26;
+  --primitives-number-28: 28;
+  --primitives-number-30: 30;
+  --primitives-number-32: 32;
+  --primitives-number-36: 36;
+  --primitives-number-38: 38;
+  --primitives-number-40: 40;
+  --primitives-number-42: 42;
+  --primitives-number-44: 44;
+  --primitives-number-48: 48;
+  --primitives-number-50: 50;
+  --primitives-number-52: 52;
+  --primitives-number-54: 54;
+  --primitives-number-56: 56;
+  --primitives-number-60: 60;
+  --primitives-number-64: 64;
+  --primitives-number-68: 68;
+  --primitives-number-72: 72;
+  --primitives-number-75: 75;
+  --primitives-number-76: 76;
+  --primitives-number-96: 96;
+  --primitives-number-100: 100;
+  --primitives-number-408: 408;
+  --primitives-number-440: 440;
+  --primitives-number-480: 480;
+  --primitives-number-600: 600;
+  --primitives-number-840: 840;
+  --primitives-number-1024: 1024;
+  --primitives-number-1200: 1200;
+  --primitives-number-1240: 1240;
+  --primitives-number-1440: 1440;
+  --primitives-number-1600: 1600;
+  --primitives-number-9999: 9999;
+
+  /* font / family */
+  --primitives-font-family-inter: "Inter";
+  --primitives-font-family-roboto: "Roboto";
+
+  /* font / style */
+  --primitives-font-style-regular: 400;
+  --primitives-font-style-medium: 500;
+  --primitives-font-style-semibold: 600;
+  --primitives-font-style-bold: 700;
+}
+

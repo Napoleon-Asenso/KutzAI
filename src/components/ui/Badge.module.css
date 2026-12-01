@@ -1,0 +1,35 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--semantics-spacing-4);
+  padding: var(--semantics-spacing-4) var(--semantics-spacing-12);
+  border-radius: var(--semantics-shape-corner-full);
+  font-size: var(--semantics-typography-label-medium-font-size);
+  line-height: var(--semantics-typography-label-medium-line-height);
+  font-weight: var(--semantics-typography-font-style-medium);
+}
+
+.primary {
+  background-color: var(--theme-color-primary-container);
+  color: var(--theme-color-on-primary-container);
+}
+
+.neutral {
+  background-color: var(--theme-color-surface-container-highest);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.success {
+  background-color: var(--theme-color-success-container);
+  color: var(--theme-color-on-success-container);
+}
+
+.warning {
+  background-color: var(--theme-color-warning-container);
+  color: var(--theme-color-on-warning-container);
+}
+
+.error {
+  background-color: var(--theme-color-error-container);
+  color: var(--theme-color-on-error-container);
+}

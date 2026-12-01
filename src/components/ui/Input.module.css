@@ -1,0 +1,54 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-8);
+  width: 100%;
+}
+
+.label {
+  font-size: var(--semantics-typography-label-large-font-size);
+  line-height: var(--semantics-typography-label-large-line-height);
+  font-weight: var(--semantics-typography-font-style-medium);
+  color: var(--theme-color-on-surface);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--semantics-spacing-48);
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-medium);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  background-color: var(--theme-color-surface-container);
+  color: var(--theme-color-on-surface);
+  font-size: var(--semantics-typography-body-large-font-size);
+  line-height: var(--semantics-typography-body-large-line-height);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.input::placeholder {
+  color: var(--theme-color-on-surface-variant);
+}
+
+.input:focus {
+  border-color: var(--theme-color-primary);
+  background-color: var(--theme-color-surface-container-high);
+}
+
+.inputError {
+  border-color: var(--theme-color-error);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-error);
+  font-weight: var(--semantics-typography-font-style-medium);
+}

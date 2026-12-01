@@ -1,0 +1,902 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanTier {
+  FREE
+  CREATOR
+  PRO
+  AGENCY
+}
+
+enum SubscriptionStatus {
+  INCOMPLETE
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+  PAUSED
+}
+
+enum PaymentProvider {
+  FLUTTERWAVE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum CreditTransactionKind {
+  GRANT
+  RESERVE
+  CONSUME
+  RELEASE
+  REFUND
+  EXPIRE
+  ADJUST
+}
+
+enum CreditHoldStatus {
+  ACTIVE
+  CAPTURED
+  RELEASED
+  EXPIRED
+}
+
+enum UsagePeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum SourceType {
+  URL
+  VIDEO
+  AUDIO
+  DOCUMENT
+}
+
+enum ProjectStatus {
+  DRAFT
+  INGESTING
+  PROCESSING
+  READY
+  FAILED
+  ARCHIVED
+}
+
+enum ModerationStatus {
+  PENDING
+  PASSED
+  FLAGGED
+  BLOCKED
+  QUARANTINED
+}
+
+enum MediaKind {
+  SOURCE_VIDEO
+  SOURCE_AUDIO
+  SOURCE_DOCUMENT
+  WORKING_SOURCE
+  CLIP_RENDER
+  CLIP_THUMBNAIL
+  TRANSCRIPT_JSON
+  DOCX
+  EXPORT_ARCHIVE
+  BRAND_LOGO
+}
+
+enum MediaStatus {
+  PENDING
+  UPLOADING
+  READY
+  PURGED
+  FAILED
+}
+
+enum RenderKind {
+  PREVIEW
+  FINAL
+}
+
+enum AppealStatus {
+  OPEN
+  UNDER_REVIEW
+  UPHELD
+  REVERSED
+}
+
+enum AnalysisStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ClipStatus {
+  DRAFT
+  RENDERING
+  READY
+  FAILED
+}
+
+enum CandidateStatus {
+  PROPOSED
+  SELECTED
+  DISMISSED
+  RENDERED
+}
+
+enum Platform {
+  TIKTOK
+  INSTAGRAM_REELS
+  YOUTUBE_SHORTS
+  LINKEDIN
+  GENERIC
+}
+
+enum CutListStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+enum DocumentType {
+  SUMMARY
+  SHOW_NOTES
+  BLOG_POST
+  MEETING_NOTES
+  CUSTOM
+}
+
+enum DocumentStatus {
+  QUEUED
+  GENERATING
+  READY
+  FAILED
+}
+
+enum JobType {
+  INGEST_URL
+  DOWNLOAD_SOURCE
+  EXTRACT_AUDIO
+  TRANSCRIBE
+  ANALYZE_SOURCE
+  GENERATE_CUT_LIST
+  RENDER_CLIP
+  EXPORT_DOCX
+  PURGE_MEDIA
+  SEND_EMAIL
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  RETRYING
+  CANCELED
+}
+
+model User {
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  emailVerified         DateTime?
+  passwordHash          String?
+  onboardingCompletedAt DateTime?
+  name                  String?
+  image                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  lastLoginAt           DateTime?
+
+  accounts           Account[]
+  sessions           Session[]
+  memberships        Membership[]
+  ownedWorkspaces    Workspace[]         @relation("WorkspaceOwner")
+  createdProjects    Project[]           @relation("ProjectsCreated")
+  analysisRuns       AnalysisRun[]       @relation("AnalysisRunsCreated")
+  createdClips       Clip[]              @relation("ClipsCreated")
+  clipVersions       ClipVersion[]       @relation("ClipVersionsCreated")
+  cutLists           CutList[]           @relation("CutListsCreated")
+  documents          Document[]          @relation("DocumentsCreated")
+  invitesSent        Invite[]            @relation("InvitesSent")
+  auditLogs          AuditLog[]          @relation("AuditLogs")
+  creditTransactions CreditTransaction[] @relation("CreditTransactions")
+  jobs               Job[]               @relation("JobsCreated")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Workspace {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  ownerId   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  owner              User                @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships        Membership[]
+  invites            Invite[]
+  subscriptions      Subscription[]
+  payments           Payment[]
+  webhookEvents      WebhookEvent[]
+  creditAccount      CreditAccount?
+  creditTransactions CreditTransaction[]
+  creditHolds        CreditHold[]
+  usagePeriods       UsagePeriod[]
+  projects           Project[]
+  assets             MediaAsset[]
+  transcripts        Transcript[]
+  analysisRuns       AnalysisRun[]
+  clipCandidates     ClipCandidate[]
+  clips              Clip[]
+  cutLists           CutList[]
+  documents          Document[]
+  brandKits          BrandKit[]
+  jobs               Job[]
+  auditLogs          AuditLog[]
+
+  @@index([ownerId])
+  @@index([deletedAt])
+}
+
+model Membership {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(EDITOR)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Invite {
+  id          String        @id @default(cuid())
+  workspaceId String
+  email       String
+  role        WorkspaceRole @default(EDITOR)
+  tokenHash   String        @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  invitedById String
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy User      @relation("InvitesSent", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, email])
+  @@index([email])
+}
+
+model Plan {
+  id                         String   @id @default(cuid())
+  tier                       PlanTier @unique
+  name                       String
+  priceCents                 Int
+  currency                   String   @default("USD")
+  monthlyCredits             Int
+  maxSeats                   Int
+  maxClipExports             Int
+  maxActiveProjects          Int?
+  maxSourceMinutesPerProject Int
+  maxUploadBytes             BigInt
+  maxStorageBytes            BigInt?
+  maxResolution              String   @default("1080p")
+  watermark                  Boolean  @default(true)
+  retentionDays              Int
+  maxConcurrentJobs          Int      @default(1)
+  queuePriority              Int      @default(0)
+  features                   Json?
+  flutterwavePlanId          String?  @unique
+  isActive                   Boolean  @default(true)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  workspaceId            String
+  planId                 String
+  status                 SubscriptionStatus @default(INCOMPLETE)
+  provider               PaymentProvider    @default(FLUTTERWAVE)
+  providerCustomerId     String?
+  providerSubscriptionId String?            @unique
+  providerPlanId         String?
+  seats                  Int                @default(1)
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  canceledAt             DateTime?
+  graceEndsAt            DateTime?
+  dunningAttempts        Int                @default(0)
+  lastWebhookAt          DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  plan          Plan           @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments      Payment[]
+  usagePeriods  UsagePeriod[]
+  webhookEvents WebhookEvent[]
+
+  @@index([workspaceId, status])
+  @@index([currentPeriodEnd])
+  @@index([graceEndsAt])
+}
+
+model Payment {
+  id                    String          @id @default(cuid())
+  workspaceId           String
+  subscriptionId        String?
+  provider              PaymentProvider @default(FLUTTERWAVE)
+  providerTransactionId String?         @unique
+  providerReference     String          @unique
+  amountCents           Int
+  refundedAmountCents   Int             @default(0)
+  currency              String          @default("USD")
+  status                PaymentStatus   @default(PENDING)
+  paidAt                DateTime?
+  disputedAt            DateTime?
+  failureReason         String?
+  metadata              Json?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([status])
+}
+
+model WebhookEvent {
+  id              String          @id @default(cuid())
+  workspaceId     String?
+  subscriptionId  String?
+  provider        PaymentProvider @default(FLUTTERWAVE)
+  providerEventId String
+  eventType       String
+  signatureValid  Boolean
+  status          WebhookStatus   @default(RECEIVED)
+  payload         Json
+  error           String?
+  processedAt     DateTime?
+  createdAt       DateTime        @default(now())
+
+  workspace    Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, providerEventId])
+  @@index([status, createdAt])
+}
+
+model CreditAccount {
+  id               String   @id @default(cuid())
+  workspaceId      String   @unique
+  availableBalance Int      @default(0)
+  reserved         Int      @default(0)
+  lifetimeGranted  Int      @default(0)
+  lifetimeUsed     Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model CreditTransaction {
+  id             String                @id @default(cuid())
+  workspaceId    String
+  userId         String?
+  projectId      String?
+  jobId          String?
+  kind           CreditTransactionKind
+  amount         Int
+  reservedDelta  Int                   @default(0)
+  availableAfter Int
+  reservedAfter  Int
+  reason         String
+  idempotencyKey String                @unique
+  metadata       Json?
+  createdAt      DateTime              @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation("CreditTransactions", fields: [userId], references: [id], onDelete: SetNull)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  job       Job?      @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([projectId])
+}
+
+model CreditHold {
+  id          String           @id @default(cuid())
+  workspaceId String
+  jobId       String           @unique
+  amount      Int
+  status      CreditHoldStatus @default(ACTIVE)
+  expiresAt   DateTime
+  capturedAt  DateTime?
+  releasedAt  DateTime?
+  createdAt   DateTime         @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt])
+}
+
+model UsagePeriod {
+  id                String            @id @default(cuid())
+  workspaceId       String
+  subscriptionId    String?
+  planTier          PlanTier
+  periodStart       DateTime
+  periodEnd         DateTime
+  creditsGranted    Int
+  creditsUsed       Int               @default(0)
+  creditsReserved   Int               @default(0)
+  sourceSecondsUsed Int               @default(0)
+  clipExportsUsed   Int               @default(0)
+  docExportsUsed    Int               @default(0)
+  status            UsagePeriodStatus @default(OPEN)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, periodStart])
+  @@index([workspaceId, periodEnd])
+}
+
+model Project {
+  id                    String           @id @default(cuid())
+  workspaceId           String
+  createdById           String
+  title                 String
+  description           String?          @db.Text
+  sourceType            SourceType
+  status                ProjectStatus    @default(DRAFT)
+  moderationStatus      ModerationStatus @default(PENDING)
+  moderationReason      String?          @db.Text
+  sourceUrl             String?          @db.Text
+  sourcePlatform        String?
+  sourceAuthor          String?
+  sourcePublishedAt     DateTime?
+  language              String?
+  durationMs            Int?
+  wordCount             Int?
+  thumbnailAssetId      String?
+  rightsAttestedAt      DateTime?
+  processingStartedAt   DateTime?
+  processingCompletedAt DateTime?
+  purgeAfter            DateTime?
+  errorCode             String?
+  errorMessage          String?          @db.Text
+  deletedAt             DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  workspace          Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy          User                @relation("ProjectsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  thumbnailAsset     MediaAsset?         @relation("ProjectThumbnail", fields: [thumbnailAssetId], references: [id], onDelete: SetNull)
+  assets             MediaAsset[]        @relation("ProjectAssets")
+  transcript         Transcript?
+  analysisRuns       AnalysisRun[]
+  clipCandidates     ClipCandidate[]
+  clips              Clip[]
+  cutLists           CutList[]
+  documents          Document[]
+  jobs               Job[]
+  creditTransactions CreditTransaction[]
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, createdAt])
+  @@index([purgeAfter])
+}
+
+model MediaAsset {
+  id              String      @id @default(cuid())
+  workspaceId     String
+  projectId       String?
+  kind            MediaKind
+  status          MediaStatus @default(PENDING)
+  storageProvider String
+  storageKey      String      @unique
+  mimeType        String
+  sizeBytes       BigInt?
+  durationMs      Int?
+  checksum        String?
+  purgeAfter      DateTime?
+  purgedAt        DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  workspace         Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project           Project?      @relation("ProjectAssets", fields: [projectId], references: [id], onDelete: Cascade)
+  projectThumbnails Project[]     @relation("ProjectThumbnail")
+  clipRenders       ClipVersion[] @relation("ClipRenderAsset")
+  clipThumbnails    ClipVersion[] @relation("ClipThumbnailAsset")
+  documentExports   Document[]    @relation("DocumentDocxAsset")
+  brandLogos        BrandKit[]    @relation("BrandLogo")
+
+  @@index([workspaceId, kind])
+  @@index([status, purgeAfter])
+}
+
+model Transcript {
+  id          String   @id @default(cuid())
+  projectId   String   @unique
+  workspaceId String
+  provider    String
+  model       String
+  language    String?
+  text        String   @db.Text
+  wordCount   Int
+  durationMs  Int
+  createdAt   DateTime @default(now())
+
+  project   Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  segments  TranscriptSegment[]
+
+  @@index([workspaceId])
+}
+
+model TranscriptSegment {
+  id           String  @id @default(cuid())
+  transcriptId String
+  segmentIndex Int
+  startMs      Int
+  endMs        Int
+  text         String  @db.Text
+  speaker      String?
+  confidence   Float?
+
+  transcript Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+
+  @@unique([transcriptId, segmentIndex])
+  @@index([transcriptId, startMs])
+}
+
+model AnalysisRun {
+  id              String         @id @default(cuid())
+  projectId       String
+  workspaceId     String
+  createdById     String?
+  status          AnalysisStatus @default(QUEUED)
+  provider        String
+  model           String
+  promptVersion   String
+  inputHash       String
+  isCurrent       Boolean        @default(false)
+  summary         String?        @db.Text
+  longSummary     String?        @db.Text
+  quotes          Json?
+  keyPoints       Json?
+  topics          Json?
+  hooks           Json?
+  suggestedTitles Json?
+  tokenInput      Int?
+  tokenOutput     Int?
+  costCents       Int?
+  errorCode       String?
+  errorMessage    String?        @db.Text
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime       @default(now())
+
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User?           @relation("AnalysisRunsCreated", fields: [createdById], references: [id], onDelete: SetNull)
+  candidates ClipCandidate[]
+
+  @@index([projectId, createdAt])
+  @@index([workspaceId, status])
+}
+
+model ClipCandidate {
+  id               String           @id @default(cuid())
+  analysisRunId    String
+  projectId        String
+  workspaceId      String
+  clipId           String?
+  startMs          Int
+  endMs            Int
+  durationMs       Int
+  title            String
+  hook             String?
+  quote            String?          @db.Text
+  score            Float
+  rationale        String?          @db.Text
+  moderationStatus ModerationStatus @default(PENDING)
+  status           CandidateStatus  @default(PROPOSED)
+  createdAt        DateTime         @default(now())
+
+  analysisRun  AnalysisRun   @relation(fields: [analysisRunId], references: [id], onDelete: Cascade)
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clip         Clip?         @relation(fields: [clipId], references: [id], onDelete: SetNull)
+  cutListItems CutListItem[]
+
+  @@index([analysisRunId, score])
+  @@index([projectId, status])
+  @@index([workspaceId])
+  @@index([clipId])
+}
+
+model Clip {
+  id                  String     @id @default(cuid())
+  projectId           String
+  workspaceId         String
+  createdById         String
+  title               String
+  hook                String?
+  description         String?    @db.Text
+  startMs             Int
+  endMs               Int
+  durationMs          Int
+  targetPlatform      Platform   @default(GENERIC)
+  status              ClipStatus @default(DRAFT)
+  score               Float?
+  rationale           String?    @db.Text
+  latestVersionNumber Int        @default(0)
+  currentVersionId    String?    @unique
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy      User            @relation("ClipsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  versions       ClipVersion[]   @relation("ClipVersions")
+  currentVersion ClipVersion?    @relation("ClipCurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  candidates     ClipCandidate[]
+  cutListItems   CutListItem[]
+
+  @@index([projectId, status])
+  @@index([workspaceId, createdAt])
+}
+
+model ClipVersion {
+  id               String     @id @default(cuid())
+  clipId           String
+  versionNumber    Int
+  status           ClipStatus @default(DRAFT)
+  editPrompt       String?    @db.Text
+  editSummary      String?    @db.Text
+  editPlan         Json?
+  captionText      String?    @db.Text
+  captionStyle     Json?
+  layout           Json?
+  renderAssetId    String?
+  thumbnailAssetId String?
+  createdById      String
+  createdAt        DateTime   @default(now())
+
+  clip           Clip        @relation("ClipVersions", fields: [clipId], references: [id], onDelete: Cascade)
+  renderAsset    MediaAsset? @relation("ClipRenderAsset", fields: [renderAssetId], references: [id], onDelete: SetNull)
+  thumbnailAsset MediaAsset? @relation("ClipThumbnailAsset", fields: [thumbnailAssetId], references: [id], onDelete: SetNull)
+  createdBy      User        @relation("ClipVersionsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  currentFor     Clip?       @relation("ClipCurrentVersion")
+
+  @@unique([clipId, versionNumber])
+  @@index([clipId, createdAt])
+}
+
+model CutList {
+  id          String        @id @default(cuid())
+  projectId   String
+  workspaceId String
+  createdById String
+  title       String
+  status      CutListStatus @default(DRAFT)
+  version     Int           @default(1)
+  notes       String?       @db.Text
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User          @relation("CutListsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  items     CutListItem[]
+
+  @@unique([projectId, version])
+  @@index([workspaceId, createdAt])
+}
+
+model CutListItem {
+  id          String   @id @default(cuid())
+  cutListId   String
+  candidateId String?
+  clipId      String?
+  order       Int
+  startMs     Int
+  endMs       Int
+  title       String
+  summary     String?  @db.Text
+  rationale   String?  @db.Text
+  score       Float?
+  include     Boolean  @default(true)
+  transition  String?
+  createdAt   DateTime @default(now())
+
+  cutList   CutList        @relation(fields: [cutListId], references: [id], onDelete: Cascade)
+  candidate ClipCandidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  clip      Clip?          @relation(fields: [clipId], references: [id], onDelete: SetNull)
+
+  @@unique([cutListId, order])
+  @@index([cutListId])
+  @@index([candidateId])
+}
+
+model Document {
+  id              String         @id @default(cuid())
+  projectId       String
+  workspaceId     String
+  createdById     String
+  type            DocumentType
+  status          DocumentStatus @default(QUEUED)
+  title           String
+  prompt          String?        @db.Text
+  contentMarkdown String?        @db.Text
+  docxAssetId     String?
+  model           String?
+  errorMessage    String?        @db.Text
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User        @relation("DocumentsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  docxAsset MediaAsset? @relation("DocumentDocxAsset", fields: [docxAssetId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, type])
+  @@index([workspaceId, createdAt])
+}
+
+model BrandKit {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  name           String
+  logoAssetId    String?
+  primaryColor   String?
+  secondaryColor String?
+  fontFamily     String?
+  captionStyle   Json?
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  logoAsset MediaAsset? @relation("BrandLogo", fields: [logoAssetId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model Job {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  projectId      String?
+  parentJobId    String?
+  createdById    String?
+  type           JobType
+  status         JobStatus @default(QUEUED)
+  priority       Int       @default(0)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3)
+  idempotencyKey String    @unique
+  provider       String?
+  providerJobId  String?
+  input          Json
+  output         Json?
+  errorCode      String?
+  errorMessage   String?   @db.Text
+  nextRetryAt    DateTime?
+  lockedAt       DateTime?
+  lockedBy       String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  workspace          Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project            Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent             Job?                @relation("JobBatch", fields: [parentJobId], references: [id], onDelete: SetNull)
+  children           Job[]               @relation("JobBatch")
+  createdBy          User?               @relation("JobsCreated", fields: [createdById], references: [id], onDelete: SetNull)
+  creditHold         CreditHold?
+  creditTransactions CreditTransaction[]
+
+  @@index([status, priority, nextRetryAt])
+  @@index([projectId, type])
+  @@index([workspaceId, createdAt])
+  @@index([providerJobId])
+  @@index([parentJobId])
+  @@index([createdById])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  actorUserId String?
+  action      String
+  targetType  String
+  targetId    String?
+  metadata    Json?
+  ipHash      String?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation("AuditLogs", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([actorUserId])
+}

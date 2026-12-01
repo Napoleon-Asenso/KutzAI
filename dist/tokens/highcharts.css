@@ -1,0 +1,151 @@
+/* ==========================================================================
+   HIGHCHARTS CORE
+   Generated from token.css by build-tokens.js
+   Collection: Highcharts Core
+   Modes: light, dark
+   Tokens: 17
+   Do not edit by hand - rerun the build script instead.
+   ========================================================================== */
+
+/* Light (default) */
+
+:root {
+  color-scheme: light;
+
+  /* background */
+  --highcharts-background-color: #f7f7f8;
+
+  /* neutral */
+  --highcharts-neutral-color-80: #000000;
+  --highcharts-neutral-color-10: #e3e3e8;
+  --highcharts-neutral-color-60: #666666;
+
+  /* title */
+  --highcharts-title-color-0: #75738c;
+
+  /* subtitle */
+  --highcharts-subtitle-color-0: #2f2e38;
+
+  /* pane */
+  --highcharts-pane-color-0: #e3e2e8;
+
+  /* colors */
+  --highcharts-color-0: #2b72fb;
+  --highcharts-color-1: #64bdc6;
+  --highcharts-color-2: #eeca34;
+  --highcharts-color-3: #fe6a35;
+  --highcharts-color-4: #fa4b42;
+  --highcharts-color-5: #ee60e0;
+  --highcharts-color-6: #7b47e9;
+  --highcharts-color-7: #5d89df;
+  --highcharts-color-8: #6ad1fe;
+  --highcharts-color-9: #3fdc7e;
+}
+
+/* Dark - follows the browser or OS color scheme */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    /* background */
+    --highcharts-background-color: #383838;
+
+    /* neutral */
+    --highcharts-neutral-color-80: #fefefe;
+    --highcharts-neutral-color-10: #454545;
+    --highcharts-neutral-color-60: #666666;
+
+    /* title */
+    --highcharts-title-color-0: #808080;
+
+    /* subtitle */
+    --highcharts-subtitle-color-0: #ffffff;
+
+    /* pane */
+    --highcharts-pane-color-0: #454545;
+
+    /* colors */
+    --highcharts-color-0: #2b72fb;
+    --highcharts-color-1: #64bdc6;
+    --highcharts-color-2: #eeca34;
+    --highcharts-color-3: #fe6a35;
+    --highcharts-color-4: #fa4b42;
+    --highcharts-color-5: #ee60e0;
+    --highcharts-color-6: #7b47e9;
+    --highcharts-color-7: #5d89df;
+    --highcharts-color-8: #6ad1fe;
+    --highcharts-color-9: #3fdc7e;
+  }
+}
+
+/* Light - explicit override for a future in-app theme switch */
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* background */
+  --highcharts-background-color: #f7f7f8;
+
+  /* neutral */
+  --highcharts-neutral-color-80: #000000;
+  --highcharts-neutral-color-10: #e3e3e8;
+  --highcharts-neutral-color-60: #666666;
+
+  /* title */
+  --highcharts-title-color-0: #75738c;
+
+  /* subtitle */
+  --highcharts-subtitle-color-0: #2f2e38;
+
+  /* pane */
+  --highcharts-pane-color-0: #e3e2e8;
+
+  /* colors */
+  --highcharts-color-0: #2b72fb;
+  --highcharts-color-1: #64bdc6;
+  --highcharts-color-2: #eeca34;
+  --highcharts-color-3: #fe6a35;
+  --highcharts-color-4: #fa4b42;
+  --highcharts-color-5: #ee60e0;
+  --highcharts-color-6: #7b47e9;
+  --highcharts-color-7: #5d89df;
+  --highcharts-color-8: #6ad1fe;
+  --highcharts-color-9: #3fdc7e;
+}
+
+/* Dark - explicit override for a future in-app theme switch */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* background */
+  --highcharts-background-color: #383838;
+
+  /* neutral */
+  --highcharts-neutral-color-80: #fefefe;
+  --highcharts-neutral-color-10: #454545;
+  --highcharts-neutral-color-60: #666666;
+
+  /* title */
+  --highcharts-title-color-0: #808080;
+
+  /* subtitle */
+  --highcharts-subtitle-color-0: #ffffff;
+
+  /* pane */
+  --highcharts-pane-color-0: #454545;
+
+  /* colors */
+  --highcharts-color-0: #2b72fb;
+  --highcharts-color-1: #64bdc6;
+  --highcharts-color-2: #eeca34;
+  --highcharts-color-3: #fe6a35;
+  --highcharts-color-4: #fa4b42;
+  --highcharts-color-5: #ee60e0;
+  --highcharts-color-6: #7b47e9;
+  --highcharts-color-7: #5d89df;
+  --highcharts-color-8: #6ad1fe;
+  --highcharts-color-9: #3fdc7e;
+}
+

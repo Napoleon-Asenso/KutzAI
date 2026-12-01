@@ -1,0 +1,73 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--semantics-spacing-8);
+  border-radius: var(--semantics-shape-corner-medium);
+  font-family: var(--semantics-typography-font-family-primary), sans-serif;
+  font-size: var(--semantics-typography-label-large-font-size);
+  line-height: var(--semantics-typography-label-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  letter-spacing: var(--semantics-typography-label-letter-spacing);
+  border: var(--semantics-spacing-1) solid transparent;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.button:disabled {
+  background-color: var(--theme-color-state-disabled-container);
+  color: var(--theme-color-state-disabled-content);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+
+.sm {
+  padding: var(--semantics-spacing-8) var(--semantics-spacing-16);
+  min-height: var(--semantics-spacing-36);
+}
+
+.md {
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-24);
+  min-height: var(--semantics-spacing-44);
+}
+
+.lg {
+  padding: var(--semantics-spacing-16) var(--semantics-spacing-24);
+  min-height: var(--semantics-spacing-56);
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+.primary {
+  background-color: var(--theme-color-primary);
+  color: var(--theme-color-on-primary);
+  border-color: var(--theme-color-primary);
+}
+
+.primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.secondary {
+  background-color: var(--theme-color-surface-container-high);
+  color: var(--theme-color-on-surface);
+  border-color: var(--theme-color-outline-variant);
+}
+
+.secondary:hover:not(:disabled) {
+  background-color: var(--theme-color-surface-container-highest);
+}
+
+.ghost {
+  background-color: transparent;
+  color: var(--theme-color-on-surface);
+  border-color: transparent;
+}
+
+.ghost:hover:not(:disabled) {
+  background-color: var(--theme-color-surface-container);
+}
