@@ -1,0 +1,21 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-16);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--semantics-spacing-12);
+  font-size: var(--semantics-typography-label-large-font-size);
+  line-height: var(--semantics-typography-label-large-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+}

@@ -2,11 +2,18 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
   padding: var(--semantics-spacing-24) var(--semantics-spacing-16);
   background-color: var(--theme-color-surface);
   gap: var(--semantics-spacing-24);
+}
+
+.topBar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-16);
 }
 
 .brand {
@@ -16,7 +23,7 @@
   font-size: var(--semantics-typography-title-large-font-size);
   line-height: var(--semantics-typography-title-large-line-height);
   font-weight: var(--semantics-typography-font-style-semibold);
-  color: var(--theme-color-primary);
+  color: var(--theme-color-on-surface);
   padding: var(--semantics-spacing-8);
   margin: calc(var(--semantics-spacing-8) * -1);
   border-radius: var(--semantics-shape-corner-medium);
@@ -34,9 +41,44 @@
   outline-offset: var(--semantics-spacing-4);
 }
 
+.headerLink {
+  font-size: var(--semantics-typography-label-large-font-size);
+  line-height: var(--semantics-typography-label-large-line-height);
+  font-weight: var(--semantics-typography-font-style-medium);
+  color: var(--theme-color-on-surface);
+  text-decoration: none;
+  padding: var(--semantics-spacing-8);
+  margin: calc(var(--semantics-spacing-8) * -1);
+  border-radius: var(--semantics-shape-corner-medium);
+  transition:
+    background-color 1s ease,
+    color 1s ease,
+    opacity 1s ease;
+}
+
+.headerLink:hover {
+  background-color: var(--theme-color-surface-container);
+}
+
+.headerLink:focus-visible {
+  outline-offset: var(--semantics-spacing-4);
+}
+
 .cardWrap {
   width: 100%;
   max-width: calc(var(--semantics-layout-adaptive-supporting-pane-width) + var(--semantics-spacing-32));
+  margin: auto;
+}
+
+/*
+ * The auth form sits directly on the page surface: no border, no fill, and no
+ * elevation shadow. Scoped through .cardWrap so it outranks the Card
+ * primitive's own classes no matter which stylesheet loads first.
+ */
+.cardWrap .card {
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 @media (max-width: 37.49875rem) {
@@ -48,8 +90,10 @@
 .header {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--semantics-spacing-8);
   margin-bottom: var(--semantics-spacing-24);
+  text-align: center;
 }
 
 .title {
@@ -73,6 +117,32 @@
   display: flex;
   flex-direction: column;
   gap: var(--semantics-spacing-16);
+}
+
+/*
+ * Auth controls are 48px tall. The height is built from padding instead of
+ * a fixed height, so the control still grows when the user's text size does.
+ * Block padding = (48px target - line box - borders) / 2, resolved per
+ * control type through --auth-control-line-height.
+ */
+.form .control,
+.form .controlButton {
+  min-height: auto;
+  padding-block: calc(
+    (
+        var(--semantics-spacing-48) - var(--auth-control-line-height) - 2 *
+          var(--semantics-spacing-1)
+      ) /
+      2
+  );
+}
+
+.form .control {
+  --auth-control-line-height: var(--semantics-typography-body-large-line-height);
+}
+
+.form .controlButton {
+  --auth-control-line-height: var(--semantics-typography-label-large-line-height);
 }
 
 .errorBanner {

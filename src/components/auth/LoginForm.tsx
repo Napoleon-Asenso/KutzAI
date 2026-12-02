@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { ActionResult } from "@/lib/validation/errors";
 import { loginAction } from "@/server/actions/auth";
+import { GoogleAuthOptions } from "./GoogleAuthOptions";
 import styles from "./AuthShell.module.css";
 
 const initialState: ActionResult<{ redirectTo: string }> | null = null;
@@ -30,6 +31,8 @@ export function LoginForm() {
           </div>
         ) : null}
 
+        <GoogleAuthOptions controlClassName={styles.controlButton} />
+
         <Input
           id="login-email"
           name="email"
@@ -38,6 +41,7 @@ export function LoginForm() {
           autoComplete="email"
           placeholder="you@example.com"
           required
+          className={styles.control}
           error={error?.fieldErrors?.email}
         />
 
@@ -49,6 +53,7 @@ export function LoginForm() {
           autoComplete="current-password"
           placeholder="Enter your password"
           required
+          className={styles.control}
           error={error?.fieldErrors?.password}
         />
 
@@ -58,6 +63,7 @@ export function LoginForm() {
           size="lg"
           fullWidth
           disabled={isPending}
+          className={styles.controlButton}
         >
           {isPending ? "Signing in..." : "Sign in"}
         </Button>

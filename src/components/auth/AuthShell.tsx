@@ -1,25 +1,33 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
-import { FluxLogo } from "@/components/ui/Icons";
 import styles from "./AuthShell.module.css";
 
+export type AuthMode = "signin" | "signup";
+
 interface AuthShellProps {
+  mode: AuthMode;
   title: string;
   subtitle: string;
   children: ReactNode;
 }
 
-export function AuthShell({ title, subtitle, children }: AuthShellProps) {
+export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
   return (
     <main id="main-content" className={styles.shell}>
-      <Link href="/#" className={styles.brand}>
-        <FluxLogo size={32} />
-        <span>fluxAi</span>
-      </Link>
+      <header className={styles.topBar}>
+        <Link href="/" className={styles.brand}>
+          fluxAi
+        </Link>
+        {mode === "signup" ? (
+          <Link href="/login" className={styles.headerLink}>
+            Sign in
+          </Link>
+        ) : null}
+      </header>
 
       <div className={styles.cardWrap}>
-        <Card variant="elevated" className={styles.card}>
+        <Card className={styles.card}>
           <div className={styles.header}>
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.subtitle}>{subtitle}</p>

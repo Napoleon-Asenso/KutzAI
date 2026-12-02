@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { ActionResult } from "@/lib/validation/errors";
 import { signupAction } from "@/server/actions/auth";
+import { GoogleAuthOptions } from "./GoogleAuthOptions";
 import styles from "./AuthShell.module.css";
 
 const initialState: ActionResult<{ redirectTo: string }> | null = null;
@@ -30,6 +31,8 @@ export function SignupForm() {
           </div>
         ) : null}
 
+        <GoogleAuthOptions controlClassName={styles.controlButton} />
+
         <Input
           id="signup-name"
           name="name"
@@ -38,6 +41,7 @@ export function SignupForm() {
           autoComplete="name"
           placeholder="Maya Lin"
           required
+          className={styles.control}
           error={error?.fieldErrors?.name}
         />
 
@@ -49,6 +53,7 @@ export function SignupForm() {
           autoComplete="email"
           placeholder="you@example.com"
           required
+          className={styles.control}
           error={error?.fieldErrors?.email}
         />
 
@@ -61,6 +66,7 @@ export function SignupForm() {
           placeholder="At least 8 characters"
           hint="Minimum 8 characters. No payment method required for the Free plan."
           required
+          className={styles.control}
           error={error?.fieldErrors?.password}
         />
 
@@ -70,6 +76,7 @@ export function SignupForm() {
           size="lg"
           fullWidth
           disabled={isPending}
+          className={styles.controlButton}
         >
           {isPending ? "Creating workspace..." : "Create free account"}
         </Button>
@@ -78,7 +85,7 @@ export function SignupForm() {
       <p className={styles.footer}>
         Already have an account?{" "}
         <Link href="/login" className={styles.footerLink}>
-          Sign in
+          Login
         </Link>
       </p>
     </>

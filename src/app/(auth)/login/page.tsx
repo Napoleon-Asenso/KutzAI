@@ -53,6 +53,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <AuthShell
+      mode={isSignup ? "signup" : "signin"}
       title={isSignup ? "Create your workspace" : "Sign in to fluxAi"}
       subtitle={
         isSignup
