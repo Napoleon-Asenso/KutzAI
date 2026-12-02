@@ -71,12 +71,27 @@
   gap: var(--semantics-spacing-24);
 }
 
+/*
+ * The hero is the only display-tier heading in the app, so it scales
+ * fluidly instead of stepping at the tablet and mobile breakpoints.
+ * - font-size interpolates between the headline-large floor (28-32px) and
+ *   the display-medium ceiling (36-50px) as the viewport grows.
+ * - line-height stays unitless because every step of the type scale uses a
+ *   1.5 ratio, so it follows the fluid size automatically.
+ * - letter-spacing is proportional (-0.04em equals the display token, -2px,
+ *   at the 50px ceiling) so tracking relaxes as the text shrinks and the
+ *   hero never reads squeezed on narrow screens.
+ */
 .title {
   margin: 0;
-  font-size: var(--semantics-typography-display-medium-font-size);
-  line-height: var(--semantics-typography-display-medium-line-height);
+  font-size: clamp(
+    var(--semantics-typography-headline-large-font-size),
+    1.625rem + 1.667vw,
+    var(--semantics-typography-display-medium-font-size)
+  );
+  line-height: 1.5;
   font-weight: var(--semantics-typography-font-style-semibold);
-  letter-spacing: var(--semantics-typography-display-letter-spacing);
+  letter-spacing: -0.04em;
   color: var(--theme-color-on-surface);
   overflow-wrap: anywhere;
 }
@@ -131,11 +146,6 @@
 }
 
 @media (max-width: 37.49875rem) {
-  .title {
-    font-size: var(--semantics-typography-headline-large-font-size);
-    line-height: var(--semantics-typography-headline-large-line-height);
-  }
-
   .pillars {
     grid-template-columns: 1fr;
   }
