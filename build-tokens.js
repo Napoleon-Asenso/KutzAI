@@ -127,9 +127,11 @@ const BASE_MODE = {
 };
 
 // The Figma Semantics modes use these max-width breakpoints.
+// Expressed in rem so the layout follows the browser/device font-size setting.
+// At the 16px root these equal 1199.98px and 599.98px.
 const BREAKPOINTS = {
-  tablet: 1199.98,
-  mobile: 599.98,
+  tablet: 74.99875,
+  mobile: 37.49875,
 };
 
 /* --------------------------------------------------------------------------
@@ -356,17 +358,22 @@ function modeFor(layerId, theme, atrules, tokenName) {
       throw new Error(`Unsupported @${at.name} around ${tokenName}`);
     }
 
-    const widthMatch = at.params.match(/max-width\s*:\s*([\d.]+)\s*px/);
+    const widthMatch = at.params.match(/max-width\s*:\s*([\d.]+)\s*(rem|px)/);
     if (!widthMatch) {
       throw new Error(`Unsupported media query "${at.params}" around ${tokenName}`);
     }
 
-    const width = Number(widthMatch[1]);
+    // Token breakpoints are rem-based. Accept px input as well so a fresh
+    // Figma export (which uses px) still maps onto the same modes.
+    const width =
+      widthMatch[2] === 'rem'
+        ? Number(widthMatch[1])
+        : Number(widthMatch[1]) / 16;
     let next = null;
 
     if (Math.abs(width - BREAKPOINTS.tablet) < 0.01) next = 'tablet';
     else if (Math.abs(width - BREAKPOINTS.mobile) < 0.01) next = 'mobile';
-    else throw new Error(`Unrecognized breakpoint ${width}px around ${tokenName}`);
+    else throw new Error(`Unrecognized breakpoint ${width}rem around ${tokenName}`);
 
     if (media && media !== next) {
       throw new Error(`Nested responsive modes around ${tokenName}`);
@@ -550,7 +557,7 @@ function renderSemantics(data, sourceName) {
   if (data.modes.tablet.length) {
     sections.push(
       '/* Tablet */',
-      `@media (max-width: ${BREAKPOINTS.tablet}px) {\n${indentBlock(
+      `@media (max-width: ${BREAKPOINTS.tablet}rem) {\n${indentBlock(
         renderRule(':root', data.modes.tablet, 'tablet'),
         '  '
       )}\n}`
@@ -560,7 +567,7 @@ function renderSemantics(data, sourceName) {
   if (data.modes.mobile.length) {
     sections.push(
       '/* Mobile */',
-      `@media (max-width: ${BREAKPOINTS.mobile}px) {\n${indentBlock(
+      `@media (max-width: ${BREAKPOINTS.mobile}rem) {\n${indentBlock(
         renderRule(':root', data.modes.mobile, 'mobile'),
         '  '
       )}\n}`
@@ -751,6 +758,7 @@ function build(inputPath, outDir) {
     breakpoints: {
       tabletMaxWidth: BREAKPOINTS.tablet,
       mobileMaxWidth: BREAKPOINTS.mobile,
+      unit: 'rem',
     },
     modeSupport: {
       theme: {

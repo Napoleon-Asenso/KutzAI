@@ -1,21 +1,12 @@
-import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { getSessionContext } from "@/lib/auth/session";
-import { buildSeoMetadata } from "@/lib/seo/metadata";
-import { getEditorPageData } from "@/server/services/workspace-pages-service";
-import styles from "./page.module.css";
+import type { EditorPageData } from "@/server/services/workspace-pages-service";
+import styles from "./editor-view.module.css";
 
-export const metadata = buildSeoMetadata({
-  title: "AI Clip Editor",
-  description: "Refine 9:16 clips with structured natural-language prompts.",
-  path: "/editor",
-  indexable: false,
-});
-
-export const dynamic = "force-dynamic";
+interface EditorViewProps {
+  data: EditorPageData;
+}
 
 const EDIT_CATEGORIES = [
   "Timing",
@@ -26,28 +17,12 @@ const EDIT_CATEGORIES = [
   "Branding",
 ];
 
-export default async function EditorPage() {
-  const session = await getSessionContext();
-  if (!session) {
-    redirect("/login");
-  }
-  if (!session.onboardingCompletedAt) {
-    redirect("/onboarding");
-  }
-
-  const data = await getEditorPageData();
-
+export function EditorView({ data }: EditorViewProps) {
   return (
-    <DashboardShell
-      workspaceName={data.workspace.name}
-      planName={data.plan.name}
-      availableCredits={data.credits.availableBalance}
-      userName={data.user.name}
-      userEmail={data.user.email}
-    >
+    <>
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>AI Clip Editor</h1>
+          <h1 className={styles.title}>AI Editor</h1>
           <p className={styles.subtitle}>
             Refine 10–29 second vertical clips with structured natural-language
             prompts and versioned previews.
@@ -140,6 +115,6 @@ export default async function EditorPage() {
           </div>
         </Card>
       </div>
-    </DashboardShell>
+    </>
   );
 }

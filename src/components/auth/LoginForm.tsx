@@ -65,7 +65,7 @@ export function LoginForm() {
 
       <p className={styles.footer}>
         New to fluxAi?{" "}
-        <Link href="/signup" className={styles.footerLink}>
+        <Link href="/login?mode=signup" className={styles.footerLink}>
           Create a free workspace
         </Link>
       </p>

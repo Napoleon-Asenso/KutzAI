@@ -264,3 +264,11 @@ export async function getSettingsPageData() {
     members,
   };
 }
+
+export type AnalyticsPageData = Awaited<ReturnType<typeof getAnalyticsPageData>>;
+export type AssetsPageData = Awaited<ReturnType<typeof getAssetsPageData>>;
+export type ScheduledPostsPageData = Awaited<
+  ReturnType<typeof getScheduledPostsPageData>
+>;
+export type EditorPageData = Awaited<ReturnType<typeof getEditorPageData>>;
+export type SettingsPageData = Awaited<ReturnType<typeof getSettingsPageData>>;

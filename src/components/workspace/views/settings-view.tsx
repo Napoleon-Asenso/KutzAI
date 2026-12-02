@@ -1,32 +1,14 @@
-import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { getSessionContext } from "@/lib/auth/session";
-import { buildSeoMetadata } from "@/lib/seo/metadata";
-import { getSettingsPageData } from "@/server/services/workspace-pages-service";
-import styles from "./page.module.css";
+import type { SettingsPageData } from "@/server/services/workspace-pages-service";
+import styles from "./settings-view.module.css";
 
-export const metadata = buildSeoMetadata({
-  title: "Workspace Settings",
-  description: "Manage your fluxAi workspace, team, and billing settings.",
-  path: "/settings",
-  indexable: false,
-});
+interface SettingsViewProps {
+  data: SettingsPageData;
+}
 
-export const dynamic = "force-dynamic";
-
-export default async function SettingsPage() {
-  const session = await getSessionContext();
-  if (!session) {
-    redirect("/login");
-  }
-  if (!session.onboardingCompletedAt) {
-    redirect("/onboarding");
-  }
-
-  const data = await getSettingsPageData();
+export function SettingsView({ data }: SettingsViewProps) {
   const creditPct =
     data.plan.monthlyCredits > 0
       ? Math.min(
@@ -38,16 +20,10 @@ export default async function SettingsPage() {
       : 0;
 
   return (
-    <DashboardShell
-      workspaceName={data.workspace.name}
-      planName={data.plan.name}
-      availableCredits={data.credits.availableBalance}
-      userName={data.user.name}
-      userEmail={data.user.email}
-    >
+    <>
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Workspace Settings</h1>
+          <h1 className={styles.title}>Settings</h1>
           <p className={styles.subtitle}>
             Manage your profile, workspace members, clip defaults, and
             Flutterwave plan.
@@ -196,6 +172,6 @@ export default async function SettingsPage() {
           </section>
         </div>
       </div>
-    </DashboardShell>
+    </>
   );
 }

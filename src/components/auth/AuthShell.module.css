@@ -17,11 +17,32 @@
   line-height: var(--semantics-typography-title-large-line-height);
   font-weight: var(--semantics-typography-font-style-semibold);
   color: var(--theme-color-primary);
+  padding: var(--semantics-spacing-8);
+  margin: calc(var(--semantics-spacing-8) * -1);
+  border-radius: var(--semantics-shape-corner-medium);
+  transition:
+    background-color 1s ease,
+    color 1s ease,
+    opacity 1s ease;
+}
+
+.brand:hover {
+  background-color: var(--theme-color-surface-container);
+}
+
+.brand:focus-visible {
+  outline-offset: var(--semantics-spacing-4);
 }
 
 .cardWrap {
   width: 100%;
   max-width: calc(var(--semantics-layout-adaptive-supporting-pane-width) + var(--semantics-spacing-32));
+}
+
+@media (max-width: 37.49875rem) {
+  .cardWrap > .card {
+    padding: var(--semantics-spacing-16);
+  }
 }
 
 .header {
@@ -42,6 +63,7 @@
 
 .subtitle {
   margin: 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-medium-font-size);
   line-height: var(--semantics-typography-body-medium-line-height);
   color: var(--theme-color-on-surface-variant);
@@ -82,4 +104,21 @@
   color: var(--theme-color-primary);
   font-weight: var(--semantics-typography-font-style-medium);
   text-decoration: underline;
+  padding: var(--semantics-spacing-2) var(--semantics-spacing-4);
+  margin: calc(var(--semantics-spacing-2) * -1)
+    calc(var(--semantics-spacing-4) * -1);
+  border-radius: var(--semantics-shape-corner-extra-small);
+  transition:
+    background-color 1s ease,
+    color 1s ease,
+    opacity 1s ease;
+}
+
+.footerLink:hover {
+  background-color: var(--theme-color-surface-container);
+  color: var(--theme-color-on-surface);
+}
+
+.footerLink:focus-visible {
+  outline-offset: var(--semantics-spacing-2);
 }

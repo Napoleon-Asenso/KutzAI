@@ -1,22 +1,13 @@
-import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { UploadCloudIcon } from "@/components/ui/Icons";
-import { getSessionContext } from "@/lib/auth/session";
-import { buildSeoMetadata } from "@/lib/seo/metadata";
-import { getAssetsPageData } from "@/server/services/workspace-pages-service";
-import styles from "./page.module.css";
+import type { AssetsPageData } from "@/server/services/workspace-pages-service";
+import styles from "./assets-view.module.css";
 
-export const metadata = buildSeoMetadata({
-  title: "Assets Library",
-  description: "Review uploaded media, rendered clips, and deliverables in fluxAi.",
-  path: "/assets",
-  indexable: false,
-});
-
-export const dynamic = "force-dynamic";
+interface AssetsViewProps {
+  data: AssetsPageData;
+}
 
 function formatBytes(bytesStr: string): string {
   const bytes = Number(bytesStr);
@@ -27,29 +18,14 @@ function formatBytes(bytesStr: string): string {
   return `${mb.toFixed(1)} MB`;
 }
 
-export default async function AssetsPage() {
-  const session = await getSessionContext();
-  if (!session) {
-    redirect("/login");
-  }
-  if (!session.onboardingCompletedAt) {
-    redirect("/onboarding");
-  }
-
-  const data = await getAssetsPageData();
+export function AssetsView({ data }: AssetsViewProps) {
   const maxUploadLabel = formatBytes(data.plan.maxUploadBytes);
 
   return (
-    <DashboardShell
-      workspaceName={data.workspace.name}
-      planName={data.plan.name}
-      availableCredits={data.credits.availableBalance}
-      userName={data.user.name}
-      userEmail={data.user.email}
-    >
+    <>
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Assets Library</h1>
+          <h1 className={styles.title}>Assets</h1>
           <p className={styles.subtitle}>
             Private object storage for uploaded media, rendered 9:16 clips,
             thumbnails, and <code>.docx</code> deliverables. Raw source media is
@@ -61,8 +37,8 @@ export default async function AssetsPage() {
         <div className={styles.quotaBox}>
           <span className={styles.quotaLabel}>PLAN UPLOAD LIMIT</span>
           <span className={styles.quotaValue}>
-            Up to {maxUploadLabel} / file · {data.plan.maxSourceMinutesPerProject}{" "}
-            min max
+            Up to {maxUploadLabel} / file ·{" "}
+            {data.plan.maxSourceMinutesPerProject} min max
           </span>
           <Button type="button" variant="primary" size="md" disabled>
             Presigned Upload (Phase 2)
@@ -127,6 +103,6 @@ export default async function AssetsPage() {
           ))}
         </div>
       )}
-    </DashboardShell>
+    </>
   );
 }

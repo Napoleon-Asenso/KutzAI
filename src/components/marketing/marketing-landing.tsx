@@ -2,9 +2,9 @@ import Link from "next/link";
 import { getButtonClassName } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ArrowRightIcon, FluxLogo } from "@/components/ui/Icons";
-import styles from "./page.module.css";
+import styles from "./marketing-landing.module.css";
 
-export default function MarketingPage() {
+export function MarketingLanding() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
@@ -21,7 +21,7 @@ export default function MarketingPage() {
             Sign in
           </Link>
           <Link
-            href="/signup"
+            href="/login?mode=signup"
             className={getButtonClassName({ variant: "primary", size: "sm" })}
           >
             Start free
@@ -43,7 +43,7 @@ export default function MarketingPage() {
           </p>
           <div className={styles.ctaRow}>
             <Link
-              href="/signup"
+              href="/login?mode=signup"
               className={getButtonClassName({ variant: "primary", size: "lg" })}
             >
               <span>Create free workspace</span>
@@ -61,12 +61,11 @@ export default function MarketingPage() {
           </div>
         </section>
 
-        <section
-          aria-label="Core capabilities"
-          className={styles.pillars}
-        >
+        <section aria-label="Core capabilities" className={styles.pillars}>
           <Card>
-            <h2 className={styles.pillarTitle}>Source Ingestion & Transcripts</h2>
+            <h2 className={styles.pillarTitle}>
+              Source Ingestion & Transcripts
+            </h2>
             <p className={styles.pillarText}>
               Ingest URLs, MP4/MOV/WebM video, MP3/WAV/M4A/AAC audio, or
               PDF/DOCX/TXT/MD documents with word-level timestamps and
@@ -84,7 +83,9 @@ export default function MarketingPage() {
           </Card>
 
           <Card>
-            <h2 className={styles.pillarTitle}>Structured .docx Deliverables</h2>
+            <h2 className={styles.pillarTitle}>
+              Structured .docx Deliverables
+            </h2>
             <p className={styles.pillarText}>
               Generate summaries, show notes, blog drafts, meeting notes, and
               custom documents with version history and clean{" "}

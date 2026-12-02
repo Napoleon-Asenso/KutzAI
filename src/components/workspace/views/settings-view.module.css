@@ -17,6 +17,7 @@
 
 .subtitle {
   margin: var(--semantics-spacing-4) 0 0 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-medium-font-size);
   color: var(--theme-color-on-surface-variant);
 }
@@ -26,6 +27,10 @@
   grid-template-columns: calc(var(--semantics-spacing-76) * 3) 1fr;
   gap: var(--semantics-spacing-24);
   align-items: start;
+}
+
+.grid > * {
+  min-width: 0;
 }
 
 .subnav {
@@ -38,14 +43,29 @@
   padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
   border-radius: var(--semantics-shape-corner-medium);
   font-size: var(--semantics-typography-body-medium-font-size);
+  overflow-wrap: anywhere;
   color: var(--theme-color-on-surface-variant);
   background-color: var(--theme-color-surface-container-low);
   border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  transition:
+    background-color 1s ease,
+    border-color 1s ease,
+    color 1s ease;
 }
 
 .subnavLink:hover {
   background-color: var(--theme-color-surface-container);
+  border-color: var(--theme-color-outline);
   color: var(--theme-color-on-surface);
+}
+
+.subnavLink:active {
+  background-color: var(--theme-color-surface-container-high);
+}
+
+.subnavLink:focus-visible {
+  border-color: var(--theme-color-primary);
+  outline-offset: var(--semantics-spacing-2);
 }
 
 .sections {
@@ -93,6 +113,7 @@
 .fieldValue {
   font-size: var(--semantics-typography-body-medium-font-size);
   font-weight: var(--semantics-typography-font-style-medium);
+  overflow-wrap: anywhere;
 }
 
 .memberList {
@@ -103,6 +124,7 @@
 
 .memberRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-12);
@@ -116,6 +138,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--semantics-spacing-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .muted {
@@ -145,7 +169,7 @@
   background-color: var(--theme-color-primary);
 }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 74.99875rem) {
   .grid,
   .fieldRow {
     grid-template-columns: 1fr;

@@ -157,7 +157,7 @@ export async function registerUser(
       workspaceId: created.workspaceId,
     });
 
-    return ok({ redirectTo: "/onboarding" });
+    return ok({ redirectTo: "/" });
   } catch (err) {
     logEvent("error", "Signup failed unexpectedly", {
       correlationId,
@@ -242,7 +242,7 @@ export async function authenticateUser(
     });
 
     return ok({
-      redirectTo: user.onboardingCompletedAt ? "/dashboard" : "/onboarding",
+      redirectTo: user.onboardingCompletedAt ? "/dashboard" : "/",
     });
   } catch (err) {
     logEvent("error", "Login failed unexpectedly", {

@@ -17,6 +17,7 @@
 
 .subtitle {
   margin: var(--semantics-spacing-4) 0 0 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-medium-font-size);
   color: var(--theme-color-on-surface-variant);
 }
@@ -28,8 +29,13 @@
   align-items: start;
 }
 
+.grid > * {
+  min-width: 0;
+}
+
 .calHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-12);
@@ -42,10 +48,15 @@
   font-weight: var(--semantics-typography-font-style-semibold);
 }
 
+.calendarScroll {
+  overflow-x: auto;
+}
+
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--semantics-spacing-8);
+  min-width: 21rem;
   margin-bottom: var(--semantics-spacing-8);
   text-align: center;
   font-size: var(--semantics-typography-label-small-font-size);
@@ -56,6 +67,7 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--semantics-spacing-8);
+  min-width: 21rem;
 }
 
 .dayCell {
@@ -81,6 +93,7 @@
 
 .cardHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-12);
@@ -98,6 +111,7 @@
   font-size: var(--semantics-typography-body-small-font-size);
   line-height: var(--semantics-typography-body-small-line-height);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .queueList {
@@ -130,11 +144,12 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--semantics-spacing-12);
   margin-top: var(--semantics-spacing-16);
 }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 74.99875rem) {
   .grid {
     grid-template-columns: 1fr;
   }

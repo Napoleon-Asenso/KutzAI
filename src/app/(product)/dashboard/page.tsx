@@ -1,32 +1,122 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
-import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
-import { FileTextIcon, FolderOpenIcon, PlusIcon } from "@/components/ui/Icons";
+import { AnalyticsView } from "@/components/workspace/views/analytics-view";
+import { AssetsView } from "@/components/workspace/views/assets-view";
+import { DashboardView } from "@/components/workspace/views/dashboard-view";
+import { EditorView } from "@/components/workspace/views/editor-view";
+import { ScheduledPostsView } from "@/components/workspace/views/scheduled-posts-view";
+import { SettingsView } from "@/components/workspace/views/settings-view";
 import { getSessionContext } from "@/lib/auth/session";
 import { buildSeoMetadata } from "@/lib/seo/metadata";
+import {
+  parseWorkspaceView,
+  WORKSPACE_VIEW_META,
+  type WorkspaceView,
+} from "@/lib/workspace/views";
 import { getDashboardShellData } from "@/server/services/dashboard-service";
-import styles from "./page.module.css";
+import {
+  getAnalyticsPageData,
+  getAssetsPageData,
+  getEditorPageData,
+  getScheduledPostsPageData,
+  getSettingsPageData,
+} from "@/server/services/workspace-pages-service";
 
-export const metadata = buildSeoMetadata({
-  title: "Projects",
-  description: "View and manage your fluxAi projects.",
-  path: "/dashboard",
-  indexable: false,
-});
+interface DashboardPageProps {
+  searchParams: Promise<{ view?: string | string[] }>;
+}
+
+interface WorkspaceShellData {
+  user: {
+    name: string | null;
+    email: string;
+  };
+  workspace: {
+    name: string;
+  };
+  plan: {
+    name: string;
+  };
+  credits: {
+    availableBalance: number;
+  };
+}
+
+interface WorkspaceViewContent {
+  data: WorkspaceShellData;
+  content: ReactNode;
+}
+
+async function loadWorkspaceView(
+  view: WorkspaceView
+): Promise<WorkspaceViewContent> {
+  switch (view) {
+    case "dashboard": {
+      const data = await getDashboardShellData();
+      return { data, content: <DashboardView data={data} /> };
+    }
+    case "editor": {
+      const data = await getEditorPageData();
+      return { data, content: <EditorView data={data} /> };
+    }
+    case "scheduled-posts": {
+      const data = await getScheduledPostsPageData();
+      return { data, content: <ScheduledPostsView data={data} /> };
+    }
+    case "analytics": {
+      const data = await getAnalyticsPageData();
+      return { data, content: <AnalyticsView data={data} /> };
+    }
+    case "assets": {
+      const data = await getAssetsPageData();
+      return { data, content: <AssetsView data={data} /> };
+    }
+    case "settings": {
+      const data = await getSettingsPageData();
+      return { data, content: <SettingsView data={data} /> };
+    }
+    default: {
+      const exhaustive: never = view;
+      throw new Error(`Unsupported workspace view: ${String(exhaustive)}`);
+    }
+  }
+}
+
+export async function generateMetadata({
+  searchParams,
+}: DashboardPageProps): Promise<Metadata> {
+  const view = parseWorkspaceView((await searchParams).view) ?? "dashboard";
+  const meta = WORKSPACE_VIEW_META[view];
+
+  return buildSeoMetadata({
+    title: meta.title,
+    description: meta.description,
+    path: "/dashboard",
+    indexable: false,
+  });
+}
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: DashboardPageProps) {
   const session = await getSessionContext();
   if (!session) {
     redirect("/login");
   }
   if (!session.onboardingCompletedAt) {
-    redirect("/onboarding");
+    redirect("/");
   }
 
-  const data = await getDashboardShellData();
+  const view = parseWorkspaceView((await searchParams).view);
+  if (!view) {
+    redirect("/dashboard");
+  }
+
+  const { data, content } = await loadWorkspaceView(view);
 
   return (
     <DashboardShell
@@ -35,69 +125,9 @@ export default async function DashboardPage() {
       availableCredits={data.credits.availableBalance}
       userName={data.user.name}
       userEmail={data.user.email}
+      activeView={view}
     >
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Projects</h1>
-          <p className={styles.subtitle}>
-            {data.usage.activeProjectCount} of{" "}
-            {data.plan.maxActiveProjects ?? "Unlimited"} active projects used on{" "}
-            {data.plan.name}
-          </p>
-        </div>
-        <Badge variant="neutral">
-          {data.usage.clipExportsUsed} / {data.plan.maxClipExports} clip
-          exports used
-        </Badge>
-      </div>
-
-      {data.projects.length === 0 ? (
-        <Card className={styles.emptyCard}>
-          <Badge variant="primary">Workspace ready</Badge>
-          <h2 className={styles.emptyTitle}>No projects yet</h2>
-          <p className={styles.emptyText}>
-            Your {data.plan.name} workspace has{" "}
-            {data.credits.availableBalance} credits available. This shell is
-            ready for URL ingestion, media clipping, and{" "}
-            <code>.docx</code> extraction workflows.
-          </p>
-
-          <div className={styles.capabilities}>
-            <div className={styles.capItem}>
-              <div className={styles.capHeading}>
-                <PlusIcon />
-                <span>URL & Media Ingestion</span>
-              </div>
-              <p className={styles.capDesc}>
-                Direct MP4, MOV, WebM video; MP3, WAV, M4A, AAC audio; or
-                permitted source URLs.
-              </p>
-            </div>
-
-            <div className={styles.capItem}>
-              <div className={styles.capHeading}>
-                <FolderOpenIcon />
-                <span>9:16 Clip Rendering</span>
-              </div>
-              <p className={styles.capDesc}>
-                Word-timestamped transcripts, editable cut lists, prompt
-                refinement, and captioned 10–29s clips.
-              </p>
-            </div>
-
-            <div className={styles.capItem}>
-              <div className={styles.capHeading}>
-                <FileTextIcon />
-                <span>.docx Deliverables</span>
-              </div>
-              <p className={styles.capDesc}>
-                Summaries, show notes, blog drafts, meeting notes, and custom
-                documents exported as <code>.docx</code>.
-              </p>
-            </div>
-          </div>
-        </Card>
-      ) : null}
+      {content}
     </DashboardShell>
   );
 }

@@ -17,6 +17,7 @@
 
 .subtitle {
   margin: var(--semantics-spacing-4) 0 0 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-medium-font-size);
   color: var(--theme-color-on-surface-variant);
 }
@@ -51,6 +52,10 @@
   margin-top: var(--semantics-spacing-8);
 }
 
+.capabilities > * {
+  min-width: 0;
+}
+
 .capItem {
   padding: var(--semantics-spacing-16);
   border-radius: var(--semantics-shape-corner-medium);
@@ -63,8 +68,11 @@
 
 .capHeading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--semantics-spacing-8);
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--semantics-typography-title-small-font-size);
   font-weight: var(--semantics-typography-font-style-semibold);
 }
@@ -74,9 +82,10 @@
   font-size: var(--semantics-typography-body-small-font-size);
   line-height: var(--semantics-typography-body-small-line-height);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 74.99875rem) {
   .capabilities {
     grid-template-columns: 1fr;
   }

@@ -2,6 +2,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--semantics-spacing-4);
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--semantics-spacing-4) var(--semantics-spacing-12);
   border-radius: var(--semantics-shape-corner-full);
   font-size: var(--semantics-typography-label-medium-font-size);

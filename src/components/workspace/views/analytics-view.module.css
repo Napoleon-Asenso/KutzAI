@@ -17,6 +17,7 @@
 
 .subtitle {
   margin: var(--semantics-spacing-4) 0 0 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-medium-font-size);
   color: var(--theme-color-on-surface-variant);
 }
@@ -28,8 +29,14 @@
   margin-bottom: var(--semantics-spacing-24);
 }
 
+.kpiRow > *,
+.mainRow > * {
+  min-width: 0;
+}
+
 .kpiHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-12);
@@ -39,6 +46,7 @@
 .kpiLabel {
   font-size: var(--semantics-typography-label-large-font-size);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .kpiValue {
@@ -81,6 +89,7 @@
   margin: var(--semantics-spacing-4) 0 0 0;
   font-size: var(--semantics-typography-body-small-font-size);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .emptyChart {
@@ -112,8 +121,10 @@
 
 .formatMeta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--semantics-spacing-8);
   font-size: var(--semantics-typography-body-medium-font-size);
 }
 
@@ -131,7 +142,7 @@
   background-color: var(--theme-color-primary);
 }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 74.99875rem) {
   .kpiRow,
   .mainRow {
     grid-template-columns: 1fr;

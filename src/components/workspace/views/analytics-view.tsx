@@ -1,52 +1,35 @@
-import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { getSessionContext } from "@/lib/auth/session";
-import { buildSeoMetadata } from "@/lib/seo/metadata";
-import { getAnalyticsPageData } from "@/server/services/workspace-pages-service";
-import styles from "./page.module.css";
+import type { AnalyticsPageData } from "@/server/services/workspace-pages-service";
+import styles from "./analytics-view.module.css";
 
-export const metadata = buildSeoMetadata({
-  title: "Analytics & Insights",
-  description: "Track credit usage, clip renders, and deliverables in fluxAi.",
-  path: "/analytics",
-  indexable: false,
-});
+interface AnalyticsViewProps {
+  data: AnalyticsPageData;
+}
 
-export const dynamic = "force-dynamic";
-
-export default async function AnalyticsPage() {
-  const session = await getSessionContext();
-  if (!session) {
-    redirect("/login");
-  }
-  if (!session.onboardingCompletedAt) {
-    redirect("/onboarding");
-  }
-
-  const data = await getAnalyticsPageData();
-
+export function AnalyticsView({ data }: AnalyticsViewProps) {
   const creditPct =
     data.plan.monthlyCredits > 0
-      ? Math.min(100, Math.round((data.usage.creditsUsed / data.plan.monthlyCredits) * 100))
+      ? Math.min(
+          100,
+          Math.round((data.usage.creditsUsed / data.plan.monthlyCredits) * 100)
+        )
       : 0;
   const exportPct =
     data.plan.maxClipExports > 0
-      ? Math.min(100, Math.round((data.usage.clipExportsUsed / data.plan.maxClipExports) * 100))
+      ? Math.min(
+          100,
+          Math.round(
+            (data.usage.clipExportsUsed / data.plan.maxClipExports) * 100
+          )
+        )
       : 0;
 
   return (
-    <DashboardShell
-      workspaceName={data.workspace.name}
-      planName={data.plan.name}
-      availableCredits={data.credits.availableBalance}
-      userName={data.user.name}
-      userEmail={data.user.email}
-    >
+    <>
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Analytics & Insights</h1>
+          <h1 className={styles.title}>Analytics</h1>
           <p className={styles.subtitle}>
             Track workspace credit usage, rendered clips, and{" "}
             <code>.docx</code> deliverables across your current billing period.
@@ -190,6 +173,6 @@ export default async function AnalyticsPage() {
           <Badge variant="neutral">0 candidates</Badge>
         </div>
       </Card>
-    </DashboardShell>
+    </>
   );
 }

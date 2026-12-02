@@ -11,9 +11,25 @@
   letter-spacing: var(--semantics-typography-label-letter-spacing);
   border: var(--semantics-spacing-1) solid transparent;
   cursor: pointer;
-  transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    opacity 1s ease,
+    background-color 1s ease,
+    border-color 1s ease,
+    box-shadow 1s ease;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.button:focus-visible {
+  outline-offset: var(--semantics-spacing-4);
+}
+
+.button:active:not(:disabled) {
+  opacity: 0.82;
 }
 
 .button:disabled {

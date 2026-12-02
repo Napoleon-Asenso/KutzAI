@@ -60,7 +60,7 @@ export function OnboardingFlow({
       </Link>
 
       <div className={styles.container}>
-        <Card variant="elevated">
+        <Card variant="elevated" className={styles.card}>
           <nav aria-label="Onboarding progress" className={styles.stepper}>
             <div
               className={`${styles.stepItem} ${step === 1 ? styles.stepActive : ""}`}

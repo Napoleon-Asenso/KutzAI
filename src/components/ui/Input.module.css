@@ -22,16 +22,29 @@
   color: var(--theme-color-on-surface);
   font-size: var(--semantics-typography-body-large-font-size);
   line-height: var(--semantics-typography-body-large-line-height);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 1s ease,
+    background-color 1s ease,
+    box-shadow 1s ease;
 }
 
 .input::placeholder {
   color: var(--theme-color-on-surface-variant);
 }
 
+.input:hover:not(:disabled) {
+  border-color: var(--theme-color-outline);
+}
+
 .input:focus {
   border-color: var(--theme-color-primary);
   background-color: var(--theme-color-surface-container-high);
+}
+
+.input:disabled {
+  background-color: var(--theme-color-state-disabled-container);
+  color: var(--theme-color-state-disabled-content);
+  cursor: not-allowed;
 }
 
 .inputError {

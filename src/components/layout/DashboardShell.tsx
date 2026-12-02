@@ -8,6 +8,10 @@ import {
   LogOutIcon,
   SearchIcon,
 } from "@/components/ui/Icons";
+import {
+  WORKSPACE_VIEW_META,
+  type WorkspaceView,
+} from "@/lib/workspace/views";
 import { logoutAction } from "@/server/actions/auth";
 import { DashboardNav } from "./DashboardNav";
 import styles from "./DashboardShell.module.css";
@@ -18,6 +22,7 @@ interface DashboardShellProps {
   availableCredits: number;
   userName: string | null;
   userEmail: string;
+  activeView: WorkspaceView;
   children: ReactNode;
 }
 
@@ -36,9 +41,11 @@ export function DashboardShell({
   availableCredits,
   userName,
   userEmail,
+  activeView,
   children,
 }: DashboardShellProps) {
   const initials = getInitials(userName, userEmail);
+  const pageTitle = WORKSPACE_VIEW_META[activeView].title;
 
   return (
     <div className={styles.layout}>
@@ -49,7 +56,7 @@ export function DashboardShell({
             <span>fluxAi</span>
           </Link>
 
-          <DashboardNav />
+          <DashboardNav activeView={activeView} />
         </div>
 
         <div className={styles.sidebarFooter}>
@@ -68,19 +75,22 @@ export function DashboardShell({
 
       <div className={styles.contentWrap}>
         <header className={styles.topbar}>
-          <div className={styles.searchWrap}>
-            <SearchIcon />
-            <label htmlFor="dashboard-search" className="skip-link">
-              Search projects
-            </label>
-            <input
-              id="dashboard-search"
-              type="search"
-              placeholder="Search projects by title, URL, or author..."
-              className={styles.searchInput}
-              disabled
-              aria-label="Search projects (available once projects exist)"
-            />
+          <div className={styles.topbarLeft}>
+            <p className={styles.topbarTitle}>{pageTitle}</p>
+            <div className={styles.searchWrap}>
+              <SearchIcon />
+              <label htmlFor="dashboard-search" className="skip-link">
+                Search projects
+              </label>
+              <input
+                id="dashboard-search"
+                type="search"
+                placeholder="Search projects by title, URL, or author..."
+                className={styles.searchInput}
+                disabled
+                aria-label="Search projects (available once projects exist)"
+              />
+            </div>
           </div>
 
           <div className={styles.topbarRight}>

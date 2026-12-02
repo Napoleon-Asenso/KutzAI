@@ -19,7 +19,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
       </Link>
 
       <div className={styles.cardWrap}>
-        <Card variant="elevated">
+        <Card variant="elevated" className={styles.card}>
           <div className={styles.header}>
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.subtitle}>{subtitle}</p>

@@ -17,6 +17,21 @@
   line-height: var(--semantics-typography-title-large-line-height);
   font-weight: var(--semantics-typography-font-style-semibold);
   color: var(--theme-color-primary);
+  padding: var(--semantics-spacing-8);
+  margin: calc(var(--semantics-spacing-8) * -1);
+  border-radius: var(--semantics-shape-corner-medium);
+  transition:
+    background-color 1s ease,
+    color 1s ease,
+    opacity 1s ease;
+}
+
+.brand:hover {
+  background-color: var(--theme-color-surface-container);
+}
+
+.brand:focus-visible {
+  outline-offset: var(--semantics-spacing-4);
 }
 
 .container {
@@ -26,6 +41,7 @@
 
 .stepper {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-12);
@@ -80,6 +96,7 @@
 
 .subtitle {
   margin: 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-medium-font-size);
   line-height: var(--semantics-typography-body-medium-line-height);
   color: var(--theme-color-on-surface-variant);
@@ -95,16 +112,48 @@
   display: flex;
   align-items: flex-start;
   gap: var(--semantics-spacing-12);
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--semantics-spacing-16);
   border-radius: var(--semantics-shape-corner-medium);
   border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
   background-color: var(--theme-color-surface-container-low);
   cursor: pointer;
+  transition:
+    background-color 1s ease,
+    border-color 1s ease,
+    box-shadow 1s ease;
+}
+
+.optionCard:hover {
+  border-color: var(--theme-color-outline);
+  background-color: var(--theme-color-surface-container);
+}
+
+.optionCard:focus-within {
+  border-color: var(--theme-color-primary);
+  outline: var(--semantics-state-focus-indicator-width) solid
+    var(--theme-color-state-focus-indicator);
+  outline-offset: var(--semantics-spacing-4);
+}
+
+.optionCard input {
+  accent-color: var(--theme-color-primary);
+  margin-top: var(--semantics-spacing-2);
+}
+
+.optionCard input:focus-visible {
+  outline: none;
 }
 
 .optionCardSelected {
   border-color: var(--theme-color-primary);
   background-color: var(--theme-color-surface-container-high);
+}
+
+.optionCardSelected:hover {
+  border-color: var(--theme-color-primary);
+  background-color: var(--theme-color-surface-container-highest);
 }
 
 .optionTitle {
@@ -119,6 +168,7 @@
   font-size: var(--semantics-typography-body-small-font-size);
   line-height: var(--semantics-typography-body-small-line-height);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .limitsGrid {
@@ -146,10 +196,12 @@
   font-size: var(--semantics-typography-title-medium-font-size);
   font-weight: var(--semantics-typography-font-style-semibold);
   color: var(--theme-color-on-surface);
+  overflow-wrap: anywhere;
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-12);
@@ -165,7 +217,11 @@
   font-size: var(--semantics-typography-body-medium-font-size);
 }
 
-@media (max-width: 599.98px) {
+@media (max-width: 37.49875rem) {
+  .container > .card {
+    padding: var(--semantics-spacing-16);
+  }
+
   .limitsGrid {
     grid-template-columns: 1fr;
   }

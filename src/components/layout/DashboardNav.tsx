@@ -1,7 +1,5 @@
-"use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import type { ComponentType } from "react";
 import {
   CalendarDaysIcon,
   ChartIcon,
@@ -10,34 +8,44 @@ import {
   SettingsIcon,
   SparklesIcon,
 } from "@/components/ui/Icons";
+import {
+  getWorkspaceViewHref,
+  WORKSPACE_VIEW_META,
+  type WorkspaceView,
+} from "@/lib/workspace/views";
 import styles from "./DashboardShell.module.css";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
-  { href: "/editor", label: "AI Editor", icon: SparklesIcon },
-  { href: "/scheduled-posts", label: "Scheduled Posts", icon: CalendarDaysIcon },
-  { href: "/analytics", label: "Analytics", icon: ChartIcon },
-  { href: "/assets", label: "Assets", icon: FolderOpenIcon },
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
-];
+  { view: "dashboard", icon: LayoutDashboardIcon },
+  { view: "editor", icon: SparklesIcon },
+  { view: "scheduled-posts", icon: CalendarDaysIcon },
+  { view: "analytics", icon: ChartIcon },
+  { view: "assets", icon: FolderOpenIcon },
+  { view: "settings", icon: SettingsIcon },
+] as const satisfies ReadonlyArray<{
+  view: WorkspaceView;
+  icon: ComponentType;
+}>;
 
-export function DashboardNav() {
-  const pathname = usePathname();
+interface DashboardNavProps {
+  activeView: WorkspaceView;
+}
 
+export function DashboardNav({ activeView }: DashboardNavProps) {
   return (
     <nav aria-label="Workspace navigation" className={styles.navList}>
       {NAV_ITEMS.map((item) => {
-        const isActive = pathname === item.href;
+        const isActive = activeView === item.view;
         const Icon = item.icon;
         return (
           <Link
-            key={item.href}
-            href={item.href}
+            key={item.view}
+            href={getWorkspaceViewHref(item.view)}
             aria-current={isActive ? "page" : undefined}
             className={`${styles.navLink} ${isActive ? styles.navLinkActive : ""}`}
           >
             <Icon />
-            <span>{item.label}</span>
+            <span>{WORKSPACE_VIEW_META[item.view].title}</span>
           </Link>
         );
       })}

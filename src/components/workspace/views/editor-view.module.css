@@ -17,14 +17,17 @@
 
 .subtitle {
   margin: var(--semantics-spacing-4) 0 0 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-medium-font-size);
   color: var(--theme-color-on-surface-variant);
 }
 
 .headerActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--semantics-spacing-12);
+  min-width: 0;
 }
 
 .studio {
@@ -32,6 +35,10 @@
   grid-template-columns: 1fr 1.6fr 1fr;
   gap: var(--semantics-spacing-20);
   align-items: stretch;
+}
+
+.studio > * {
+  min-width: 0;
 }
 
 .panelTitle {
@@ -45,6 +52,7 @@
   font-size: var(--semantics-typography-body-small-font-size);
   line-height: var(--semantics-typography-body-small-line-height);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .clipList {
@@ -94,6 +102,7 @@
   background-color: var(--theme-color-surface-container-low);
   border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-12);
@@ -120,9 +129,28 @@
   background-color: var(--theme-color-surface-container-low);
   color: var(--theme-color-on-surface);
   resize: vertical;
+  transition:
+    background-color 1s ease,
+    border-color 1s ease,
+    box-shadow 1s ease;
 }
 
-@media (max-width: 1199.98px) {
+.promptBox:hover:not(:disabled) {
+  border-color: var(--theme-color-outline);
+}
+
+.promptBox:focus-visible {
+  border-color: var(--theme-color-primary);
+  background-color: var(--theme-color-surface-container-high);
+}
+
+.promptBox:disabled {
+  background-color: var(--theme-color-state-disabled-container);
+  color: var(--theme-color-state-disabled-content);
+  cursor: not-allowed;
+}
+
+@media (max-width: 74.99875rem) {
   .studio {
     grid-template-columns: 1fr;
   }

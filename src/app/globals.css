@@ -10,13 +10,14 @@ html,
 body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
+  min-height: 100vh;
   background-color: var(--theme-color-surface);
   color: var(--theme-color-on-surface);
   font-family: var(--semantics-typography-font-family-primary), system-ui, -apple-system, sans-serif;
   font-size: var(--semantics-typography-body-large-font-size);
   line-height: var(--semantics-typography-body-large-line-height);
   letter-spacing: var(--semantics-typography-body-letter-spacing);
+  overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -34,13 +35,27 @@ textarea {
 }
 
 :focus-visible {
-  outline: var(--semantics-spacing-2) solid var(--theme-color-state-focus-indicator);
-  outline-offset: var(--semantics-spacing-2);
+  outline: var(--semantics-state-focus-indicator-width) solid
+    var(--theme-color-state-focus-indicator);
+  outline-offset: var(--semantics-spacing-4);
+}
+
+a,
+button,
+input,
+select,
+textarea,
+summary,
+[role="button"] {
+  transition-property: color, background-color, border-color, box-shadow,
+    opacity;
+  transition-duration: 1s;
+  transition-timing-function: ease;
 }
 
 .skip-link {
   position: absolute;
-  left: -9999px;
+  left: -624.9375rem;
   top: var(--semantics-spacing-16);
   z-index: 1000;
   padding: var(--semantics-spacing-8) var(--semantics-spacing-16);

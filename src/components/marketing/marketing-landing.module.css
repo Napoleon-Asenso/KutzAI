@@ -12,6 +12,7 @@
   margin: 0 auto;
   padding: var(--semantics-spacing-24) var(--semantics-layout-adaptive-side-padding);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-16);
@@ -26,10 +27,26 @@
   font-weight: var(--semantics-typography-font-style-semibold);
   letter-spacing: var(--semantics-typography-title-letter-spacing);
   color: var(--theme-color-primary);
+  padding: var(--semantics-spacing-8);
+  margin: calc(var(--semantics-spacing-8) * -1);
+  border-radius: var(--semantics-shape-corner-medium);
+  transition:
+    background-color 1s ease,
+    color 1s ease,
+    opacity 1s ease;
+}
+
+.brand:hover {
+  background-color: var(--theme-color-surface-container);
+}
+
+.brand:focus-visible {
+  outline-offset: var(--semantics-spacing-4);
 }
 
 .headerActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--semantics-spacing-12);
 }
@@ -61,13 +78,16 @@
   font-weight: var(--semantics-typography-font-style-semibold);
   letter-spacing: var(--semantics-typography-display-letter-spacing);
   color: var(--theme-color-on-surface);
+  overflow-wrap: anywhere;
 }
 
 .subtitle {
   margin: 0;
+  max-width: calc(var(--semantics-layout-adaptive-primary-pane-min-width) + var(--semantics-spacing-76));
   font-size: var(--semantics-typography-body-large-font-size);
   line-height: var(--semantics-typography-body-large-line-height);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .ctaRow {
@@ -83,12 +103,17 @@
   gap: var(--semantics-spacing-24);
 }
 
+.pillars > * {
+  min-width: 0;
+}
+
 .pillarTitle {
   margin: 0 0 var(--semantics-spacing-8) 0;
   font-size: var(--semantics-typography-title-medium-font-size);
   line-height: var(--semantics-typography-title-medium-line-height);
   font-weight: var(--semantics-typography-font-style-semibold);
   color: var(--theme-color-on-surface);
+  overflow-wrap: anywhere;
 }
 
 .pillarText {
@@ -96,15 +121,16 @@
   font-size: var(--semantics-typography-body-medium-font-size);
   line-height: var(--semantics-typography-body-medium-line-height);
   color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 74.99875rem) {
   .pillars {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 599.98px) {
+@media (max-width: 37.49875rem) {
   .title {
     font-size: var(--semantics-typography-headline-large-font-size);
     line-height: var(--semantics-typography-headline-large-line-height);

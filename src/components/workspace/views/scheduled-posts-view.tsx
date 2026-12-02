@@ -1,34 +1,16 @@
-import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { getSessionContext } from "@/lib/auth/session";
-import { buildSeoMetadata } from "@/lib/seo/metadata";
-import { getScheduledPostsPageData } from "@/server/services/workspace-pages-service";
-import styles from "./page.module.css";
+import type { ScheduledPostsPageData } from "@/server/services/workspace-pages-service";
+import styles from "./scheduled-posts-view.module.css";
 
-export const metadata = buildSeoMetadata({
-  title: "Scheduled Posts",
-  description: "Plan short-form release cadence and download platform-ready clips.",
-  path: "/scheduled-posts",
-  indexable: false,
-});
-
-export const dynamic = "force-dynamic";
+interface ScheduledPostsViewProps {
+  data: ScheduledPostsPageData;
+}
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export default async function ScheduledPostsPage() {
-  const session = await getSessionContext();
-  if (!session) {
-    redirect("/login");
-  }
-  if (!session.onboardingCompletedAt) {
-    redirect("/onboarding");
-  }
-
-  const data = await getScheduledPostsPageData();
+export function ScheduledPostsView({ data }: ScheduledPostsViewProps) {
   const now = new Date();
   const monthLabel = now.toLocaleDateString("en-US", {
     month: "long",
@@ -40,13 +22,7 @@ export default async function ScheduledPostsPage() {
   ).getUTCDate();
 
   return (
-    <DashboardShell
-      workspaceName={data.workspace.name}
-      planName={data.plan.name}
-      availableCredits={data.credits.availableBalance}
-      userName={data.user.name}
-      userEmail={data.user.email}
-    >
+    <>
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Scheduled Posts</h1>
@@ -68,26 +44,28 @@ export default async function ScheduledPostsPage() {
             </div>
           </div>
 
-          <div className={styles.weekdays} aria-hidden="true">
-            {WEEKDAYS.map((day) => (
-              <span key={day}>{day}</span>
-            ))}
-          </div>
+          <div className={styles.calendarScroll}>
+            <div className={styles.weekdays} aria-hidden="true">
+              {WEEKDAYS.map((day) => (
+                <span key={day}>{day}</span>
+              ))}
+            </div>
 
-          <div className={styles.daysGrid}>
-            {Array.from({ length: daysInMonth }, (_, idx) => {
-              const day = idx + 1;
-              return (
-                <div
-                  key={day}
-                  className={`${styles.dayCell} ${
-                    day === todayDate ? styles.dayCellToday : ""
-                  }`}
-                >
-                  <span>{day}</span>
-                </div>
-              );
-            })}
+            <div className={styles.daysGrid}>
+              {Array.from({ length: daysInMonth }, (_, idx) => {
+                const day = idx + 1;
+                return (
+                  <div
+                    key={day}
+                    className={`${styles.dayCell} ${
+                      day === todayDate ? styles.dayCellToday : ""
+                    }`}
+                  >
+                    <span>{day}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </Card>
 
@@ -143,6 +121,6 @@ export default async function ScheduledPostsPage() {
           </Card>
         </div>
       </div>
-    </DashboardShell>
+    </>
   );
 }
