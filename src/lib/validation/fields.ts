@@ -71,30 +71,36 @@ export function validateFullNameWhileTyping(
   return undefined;
 }
 
-interface PasswordRequirement {
+export interface PasswordRequirement {
   label: string;
+  errorMessage: string;
   isMet: (value: string) => boolean;
 }
 
 export const PASSWORD_REQUIREMENTS: readonly PasswordRequirement[] = [
   {
     label: "Min 8 characters",
+    errorMessage: "Password must be at least 8 characters.",
     isMet: (value) => value.length >= 8,
   },
   {
     label: "1 uppercase letter",
+    errorMessage: "Password must include at least one uppercase letter.",
     isMet: (value) => /[A-Z]/.test(value),
   },
   {
     label: "1 lowercase letter",
+    errorMessage: "Password must include at least one lowercase letter.",
     isMet: (value) => /[a-z]/.test(value),
   },
   {
     label: "1 number",
+    errorMessage: "Password must include at least one number.",
     isMet: (value) => /[0-9]/.test(value),
   },
   {
     label: "1 special character",
+    errorMessage: "Password must include at least one special character.",
     isMet: (value) => /[^A-Za-z0-9]/.test(value),
   },
 ];
@@ -110,6 +116,19 @@ export function getRemainingPasswordRequirements(value: string): string[] {
   return PASSWORD_REQUIREMENTS.filter(
     (requirement) => !requirement.isMet(value)
   ).map((requirement) => requirement.label);
+}
+
+/**
+ * Returns the first unmet rule so the form can surface one clear next action.
+ * Empty input is handled by the required-field check.
+ */
+export function validatePassword(value: string): string | undefined {
+  if (value.length === 0) {
+    return undefined;
+  }
+  return PASSWORD_REQUIREMENTS.find(
+    (requirement) => !requirement.isMet(value)
+  )?.errorMessage;
 }
 
 export const EMAIL_ERROR = "Enter a valid email address.";

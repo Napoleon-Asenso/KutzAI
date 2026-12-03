@@ -5,6 +5,7 @@ import {
   FULL_NAME_MIN_WORDS,
   FULL_NAME_PATTERN,
   FULL_NAME_WORDS_ERROR,
+  PASSWORD_REQUIREMENTS,
 } from "./fields";
 
 export const signupSchema = z.object({
@@ -25,8 +26,17 @@ export const signupSchema = z.object({
     .email("Enter a valid email address."),
   password: z
     .string()
-    .min(8, "Password must be at least 8 characters.")
-    .max(128, "Password must be 128 characters or fewer."),
+    .max(128, "Password must be 128 characters or fewer.")
+    .superRefine((value, context) => {
+      for (const requirement of PASSWORD_REQUIREMENTS) {
+        if (!requirement.isMet(value)) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: requirement.errorMessage,
+          });
+        }
+      }
+    }),
 });
 
 export const loginSchema = z.object({

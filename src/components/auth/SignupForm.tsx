@@ -11,6 +11,7 @@ import {
   validateEmailWhileTyping,
   validateFullName,
   validateFullNameWhileTyping,
+  validatePassword,
 } from "@/lib/validation/fields";
 import { signupAction } from "@/server/actions/auth";
 import { GoogleAuthOptions } from "./GoogleAuthOptions";
@@ -28,12 +29,14 @@ export function SignupForm() {
   const [password, setPassword] = useState("");
 
   const error = state && !state.ok ? state.error : null;
+  const remainingPasswordRequirements =
+    getRemainingPasswordRequirements(password);
+  const isPasswordValid =
+    password.length > 0 && remainingPasswordRequirements.length === 0;
   const isFormFilled =
     name.trim().length > 0 &&
     email.trim().length > 0 &&
-    password.length > 0;
-  const remainingPasswordRequirements =
-    getRemainingPasswordRequirements(password);
+    isPasswordValid;
 
   return (
     <>
@@ -94,6 +97,7 @@ export function SignupForm() {
           required
           className={styles.control}
           error={error?.fieldErrors?.password}
+          validateOnBlur={validatePassword}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
