@@ -87,7 +87,7 @@ export function SignupForm() {
           label="Password"
           autoComplete="new-password"
           placeholder="At least 8 characters"
-          hint="Minimum 8 characters. No payment method required for the Free plan."
+          hint="Min 8 characters · 1 uppercase · 1 lowercase · 1 number · 1 special character"
           required
           className={styles.control}
           error={error?.fieldErrors?.password}
