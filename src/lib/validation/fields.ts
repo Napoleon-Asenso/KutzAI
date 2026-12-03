@@ -71,6 +71,47 @@ export function validateFullNameWhileTyping(
   return undefined;
 }
 
+interface PasswordRequirement {
+  label: string;
+  isMet: (value: string) => boolean;
+}
+
+export const PASSWORD_REQUIREMENTS: readonly PasswordRequirement[] = [
+  {
+    label: "Min 8 characters",
+    isMet: (value) => value.length >= 8,
+  },
+  {
+    label: "1 uppercase letter",
+    isMet: (value) => /[A-Z]/.test(value),
+  },
+  {
+    label: "1 lowercase letter",
+    isMet: (value) => /[a-z]/.test(value),
+  },
+  {
+    label: "1 number",
+    isMet: (value) => /[0-9]/.test(value),
+  },
+  {
+    label: "1 special character",
+    isMet: (value) => /[^A-Za-z0-9]/.test(value),
+  },
+];
+
+/**
+ * Empty input keeps the requirements hidden. Fulfilled rules are omitted, so
+ * the list only shows what the user still needs to add.
+ */
+export function getRemainingPasswordRequirements(value: string): string[] {
+  if (value.length === 0) {
+    return [];
+  }
+  return PASSWORD_REQUIREMENTS.filter(
+    (requirement) => !requirement.isMet(value)
+  ).map((requirement) => requirement.label);
+}
+
 export const EMAIL_ERROR = "Enter a valid email address.";
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

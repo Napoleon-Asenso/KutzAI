@@ -122,6 +122,22 @@
   outline-offset: var(--semantics-state-focus-indicator-offset);
 }
 
+.requirements {
+  margin: 0;
+  padding-left: var(--semantics-spacing-16);
+  font-size: var(--semantics-typography-body-small-font-size);
+  line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.requirements li + li {
+  margin-top: var(--semantics-spacing-2);
+}
+
+.requirements li::marker {
+  color: var(--theme-color-primary);
+}
+
 .hint {
   margin: 0;
   font-size: var(--semantics-typography-body-small-font-size);

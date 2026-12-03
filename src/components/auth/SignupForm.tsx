@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { ActionResult } from "@/lib/validation/errors";
 import {
+  getRemainingPasswordRequirements,
   validateEmail,
   validateEmailWhileTyping,
   validateFullName,
@@ -31,6 +32,8 @@ export function SignupForm() {
     name.trim().length > 0 &&
     email.trim().length > 0 &&
     password.length > 0;
+  const remainingPasswordRequirements =
+    getRemainingPasswordRequirements(password);
 
   return (
     <>
@@ -87,7 +90,7 @@ export function SignupForm() {
           label="Password"
           autoComplete="new-password"
           placeholder="At least 8 characters"
-          hint="Min 8 characters · 1 uppercase · 1 lowercase · 1 number · 1 special character"
+          requirements={remainingPasswordRequirements}
           required
           className={styles.control}
           error={error?.fieldErrors?.password}

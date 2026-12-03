@@ -15,6 +15,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   hint?: string;
   error?: string;
+  requirements?: readonly string[];
   validate?: (value: string) => string | undefined;
   validateOnBlur?: (value: string) => string | undefined;
   /** Lets controlled inputs sync state after focus/blur trimming. */
@@ -26,6 +27,7 @@ export function Input({
   label,
   hint,
   error,
+  requirements,
   required = false,
   validate,
   validateOnBlur,
@@ -51,9 +53,15 @@ export function Input({
 
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
+  const requirementsId = `${id}-requirements`;
+  const hasRequirements = Boolean(requirements && requirements.length > 0);
 
   const describedBy =
-    [shownError ? errorId : null, hint ? hintId : null]
+    [
+      shownError ? errorId : null,
+      hint ? hintId : null,
+      hasRequirements ? requirementsId : null,
+    ]
       .filter(Boolean)
       .join(" ") || undefined;
 
@@ -162,6 +170,18 @@ export function Input({
           </button>
         ) : null}
       </div>
+      {hasRequirements ? (
+        <ul
+          id={requirementsId}
+          className={styles.requirements}
+          aria-label="Remaining password requirements"
+          aria-live="polite"
+        >
+          {requirements?.map((requirement) => (
+            <li key={requirement}>{requirement}</li>
+          ))}
+        </ul>
+      ) : null}
       {hint && !shownError ? (
         <p id={hintId} className={styles.hint}>
           {hint}
