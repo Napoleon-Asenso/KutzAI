@@ -52,16 +52,8 @@ async function clearUndeliveredCode(
   correlationId: string
 ): Promise<void> {
   try {
-    await prisma.user.updateMany({
-      where: {
-        id: userId,
-        emailVerificationCodeHash: codeHash,
-      },
-      data: {
-        emailVerificationCodeHash: null,
-        emailVerificationCodeExpiresAt: null,
-        emailVerificationAttempts: 0,
-      },
+    await prisma.emailVerification.deleteMany({
+      where: { userId, codeHash },
     });
   } catch (err) {
     logEvent("error", "Could not clear undelivered verification code", {
@@ -77,23 +69,21 @@ async function issueCodeAndSend(
   target: VerificationTarget,
   correlationId: string
 ): Promise<ActionResult<{ sentAt: Date }>> {
-  const code = generateEmailVerificationCode();
-  const codeHash = await hashPassword(code);
-  const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_CODE_TTL_MS);
-
-  const updated = await prisma.user.updateMany({
-    where: {
-      id: target.userId,
-      emailVerified: null,
-    },
-    data: {
-      emailVerificationCodeHash: codeHash,
-      emailVerificationCodeExpiresAt: expiresAt,
-      emailVerificationAttempts: 0,
-    },
+  const user = await prisma.user.findUnique({
+    where: { id: target.userId },
+    select: { emailVerified: true },
   });
 
-  if (updated.count === 0) {
+  if (!user) {
+    return fail(
+      "USER_NOT_FOUND",
+      "We could not find your account.",
+      "Sign in again to continue.",
+      correlationId
+    );
+  }
+
+  if (user.emailVerified) {
     return fail(
       "EMAIL_ALREADY_VERIFIED",
       "Your email is already verified.",
@@ -101,6 +91,28 @@ async function issueCodeAndSend(
       correlationId
     );
   }
+
+  const code = generateEmailVerificationCode();
+  const codeHash = await hashPassword(code);
+  const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_CODE_TTL_MS);
+
+  // One active verification per user. A resend replaces the previous code and
+  // resets the attempt counter.
+  await prisma.emailVerification.upsert({
+    where: { userId: target.userId },
+    create: {
+      userId: target.userId,
+      codeHash,
+      expiresAt,
+      attempts: 0,
+    },
+    update: {
+      codeHash,
+      expiresAt,
+      sentAt: null,
+      attempts: 0,
+    },
+  });
 
   try {
     const email = buildVerificationEmail(code);
@@ -128,9 +140,9 @@ async function issueCodeAndSend(
 
   const sentAt = new Date();
   try {
-    await prisma.user.updateMany({
-      where: { id: target.userId },
-      data: { emailVerificationCodeSentAt: sentAt },
+    await prisma.emailVerification.updateMany({
+      where: { userId: target.userId, codeHash },
+      data: { sentAt },
     });
   } catch (err) {
     // The message is already delivered. Keep the code usable and just log the
@@ -193,7 +205,7 @@ export async function resendVerificationEmail(
         id: true,
         email: true,
         emailVerified: true,
-        emailVerificationCodeSentAt: true,
+        emailVerification: { select: { sentAt: true } },
       },
     });
 
@@ -216,7 +228,7 @@ export async function resendVerificationEmail(
     }
 
     const cooldownRemainingMs = getVerificationResendCooldownRemainingMs(
-      user.emailVerificationCodeSentAt
+      user.emailVerification?.sentAt ?? null
     );
     if (cooldownRemainingMs > 0) {
       const retryAfterSeconds = Math.max(
@@ -268,9 +280,9 @@ export async function verifyEmailCode(
       where: { id: userId },
       select: {
         emailVerified: true,
-        emailVerificationCodeHash: true,
-        emailVerificationCodeExpiresAt: true,
-        emailVerificationAttempts: true,
+        emailVerification: {
+          select: { codeHash: true, expiresAt: true, attempts: true },
+        },
       },
     });
 
@@ -284,13 +296,16 @@ export async function verifyEmailCode(
     }
 
     if (user.emailVerified) {
+      // Defensive cleanup: no temporary verification data should outlive a
+      // verified address.
+      if (user.emailVerification) {
+        await prisma.emailVerification.deleteMany({ where: { userId } });
+      }
       return ok({ verified: true });
     }
 
-    if (
-      !user.emailVerificationCodeHash ||
-      !user.emailVerificationCodeExpiresAt
-    ) {
+    const verification = user.emailVerification;
+    if (!verification) {
       return fail(
         "EMAIL_VERIFICATION_NOT_REQUESTED",
         "No verification code is active for this account.",
@@ -299,7 +314,9 @@ export async function verifyEmailCode(
       );
     }
 
-    if (isVerificationCodeExpired(user.emailVerificationCodeExpiresAt)) {
+    if (isVerificationCodeExpired(verification.expiresAt)) {
+      // Expired codes are unusable, so remove the temporary row immediately.
+      await prisma.emailVerification.deleteMany({ where: { userId } });
       return fail(
         "EMAIL_VERIFICATION_CODE_EXPIRED",
         "That verification code has expired.",
@@ -308,7 +325,7 @@ export async function verifyEmailCode(
       );
     }
 
-    if (hasReachedVerificationAttemptLimit(user.emailVerificationAttempts)) {
+    if (hasReachedVerificationAttemptLimit(verification.attempts)) {
       return fail(
         "EMAIL_VERIFICATION_TOO_MANY_ATTEMPTS",
         "Too many incorrect codes were entered.",
@@ -318,15 +335,12 @@ export async function verifyEmailCode(
       );
     }
 
-    const valid = await verifyPassword(code, user.emailVerificationCodeHash);
+    const valid = await verifyPassword(code, verification.codeHash);
     if (!valid) {
-      const nextAttempts = user.emailVerificationAttempts + 1;
-      await prisma.user.updateMany({
-        where: {
-          id: userId,
-          emailVerificationCodeHash: user.emailVerificationCodeHash,
-        },
-        data: { emailVerificationAttempts: { increment: 1 } },
+      const nextAttempts = verification.attempts + 1;
+      await prisma.emailVerification.updateMany({
+        where: { userId, codeHash: verification.codeHash },
+        data: { attempts: { increment: 1 } },
       });
 
       if (hasReachedVerificationAttemptLimit(nextAttempts)) {
@@ -348,28 +362,30 @@ export async function verifyEmailCode(
       );
     }
 
-    const updated = await prisma.user.updateMany({
-      where: {
-        id: userId,
-        emailVerified: null,
-        emailVerificationCodeHash: user.emailVerificationCodeHash,
-      },
-      data: {
-        emailVerified: new Date(),
-        emailVerificationCodeHash: null,
-        emailVerificationCodeExpiresAt: null,
-        emailVerificationCodeSentAt: null,
-        emailVerificationAttempts: 0,
-      },
+    const verified = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({
+        where: { id: userId, emailVerified: null },
+        data: { emailVerified: new Date() },
+      });
+
+      if (updated.count === 0) {
+        return false;
+      }
+
+      // Delete the temporary code, expiry, cooldown, and attempt data in the
+      // same transaction that marks the address verified.
+      await tx.emailVerification.deleteMany({
+        where: { userId, codeHash: verification.codeHash },
+      });
+
+      return true;
     });
 
-    if (updated.count === 0) {
-      return fail(
-        "EMAIL_VERIFICATION_FAILED",
-        "We could not verify your email.",
-        "Request a new code and try again.",
-        correlationId
-      );
+    if (!verified) {
+      // A concurrent request already verified the address. Make sure no
+      // temporary verification row is left behind.
+      await prisma.emailVerification.deleteMany({ where: { userId } });
+      return ok({ verified: true });
     }
 
     logEvent("info", "Email verified", {

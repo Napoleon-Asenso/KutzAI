@@ -200,20 +200,16 @@ enum JobStatus {
 }
 
 model User {
-  id                             String    @id @default(cuid())
-  email                          String    @unique
-  emailVerified                  DateTime?
-  emailVerificationCodeHash      String?
-  emailVerificationCodeExpiresAt DateTime?
-  emailVerificationCodeSentAt    DateTime?
-  emailVerificationAttempts      Int       @default(0)
-  passwordHash                   String?
-  onboardingCompletedAt          DateTime?
-  name                           String?
-  image                          String?
-  createdAt                      DateTime  @default(now())
-  updatedAt                      DateTime  @updatedAt
-  lastLoginAt                    DateTime?
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  emailVerified         DateTime?
+  passwordHash          String?
+  onboardingCompletedAt DateTime?
+  name                  String?
+  image                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  lastLoginAt           DateTime?
 
   accounts           Account[]
   sessions           Session[]
@@ -229,6 +225,22 @@ model User {
   auditLogs          AuditLog[]          @relation("AuditLogs")
   creditTransactions CreditTransaction[] @relation("CreditTransactions")
   jobs               Job[]               @relation("JobsCreated")
+  emailVerification  EmailVerification?
+}
+
+model EmailVerification {
+  id        String    @id @default(cuid())
+  userId    String    @unique
+  codeHash  String
+  expiresAt DateTime
+  sentAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model Account {

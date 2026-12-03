@@ -13,6 +13,7 @@ import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { ActionResult, fail, ok } from "@/lib/validation/errors";
 import { LoginInput, SignupInput } from "@/lib/validation/auth";
 import { queueInitialVerificationEmail } from "@/server/services/email-verification-service";
+import { queueWelcomeEmail } from "@/server/services/welcome-email-service";
 
 function buildWorkspaceSlug(name: string): string {
   const base = name
@@ -153,6 +154,11 @@ export async function registerUser(
     await createSession(created.userId, created.workspaceId);
 
     queueInitialVerificationEmail({
+      userId: created.userId,
+      email: normalizedEmail,
+    });
+
+    queueWelcomeEmail({
       userId: created.userId,
       email: normalizedEmail,
     });
