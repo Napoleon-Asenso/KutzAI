@@ -70,6 +70,15 @@ enum UsagePeriodStatus {
   CLOSED
 }
 
+enum AuthThrottleKeyType {
+  LOGIN_EMAIL
+  LOGIN_IP
+  SIGNUP_EMAIL
+  SIGNUP_IP
+  PASSWORD_RESET_EMAIL
+  PASSWORD_RESET_IP
+}
+
 enum SourceType {
   URL
   VIDEO
@@ -211,21 +220,22 @@ model User {
   updatedAt             DateTime  @updatedAt
   lastLoginAt           DateTime?
 
-  accounts           Account[]
-  sessions           Session[]
-  memberships        Membership[]
-  ownedWorkspaces    Workspace[]         @relation("WorkspaceOwner")
-  createdProjects    Project[]           @relation("ProjectsCreated")
-  analysisRuns       AnalysisRun[]       @relation("AnalysisRunsCreated")
-  createdClips       Clip[]              @relation("ClipsCreated")
-  clipVersions       ClipVersion[]       @relation("ClipVersionsCreated")
-  cutLists           CutList[]           @relation("CutListsCreated")
-  documents          Document[]          @relation("DocumentsCreated")
-  invitesSent        Invite[]            @relation("InvitesSent")
-  auditLogs          AuditLog[]          @relation("AuditLogs")
-  creditTransactions CreditTransaction[] @relation("CreditTransactions")
-  jobs               Job[]               @relation("JobsCreated")
-  emailVerification  EmailVerification?
+  accounts            Account[]
+  sessions            Session[]
+  memberships         Membership[]
+  ownedWorkspaces     Workspace[]          @relation("WorkspaceOwner")
+  createdProjects     Project[]            @relation("ProjectsCreated")
+  analysisRuns        AnalysisRun[]        @relation("AnalysisRunsCreated")
+  createdClips        Clip[]               @relation("ClipsCreated")
+  clipVersions        ClipVersion[]        @relation("ClipVersionsCreated")
+  cutLists            CutList[]            @relation("CutListsCreated")
+  documents           Document[]           @relation("DocumentsCreated")
+  invitesSent         Invite[]             @relation("InvitesSent")
+  auditLogs           AuditLog[]           @relation("AuditLogs")
+  creditTransactions  CreditTransaction[]  @relation("CreditTransactions")
+  jobs                Job[]                @relation("JobsCreated")
+  emailVerification   EmailVerification?
+  passwordResetTokens PasswordResetToken[]
 }
 
 model EmailVerification {
@@ -241,6 +251,35 @@ model EmailVerification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id              String    @id @default(cuid())
+  userId          String
+  tokenHash       String    @unique
+  expiresAt       DateTime
+  usedAt          DateTime?
+  requestedIpHash String?
+  createdAt       DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+model AuthThrottle {
+  id              String              @id @default(cuid())
+  keyType         AuthThrottleKeyType
+  keyHash         String
+  attempts        Int                 @default(0)
+  windowStartedAt DateTime
+  lastAttemptAt   DateTime
+  blockedUntil    DateTime?
+
+  @@unique([keyType, keyHash])
+  @@index([blockedUntil])
+  @@index([windowStartedAt])
 }
 
 model Account {
@@ -268,10 +307,13 @@ model Session {
   sessionToken String   @unique
   userId       String
   expires      DateTime
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expires])
 }
 
 model VerificationToken {

@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  createCsrfToken,
+  getCsrfCookieOptions,
+  verifyCsrfToken,
+} from "../../src/lib/security/csrf-token";
+
+describe("CSRF token", () => {
+  const secret = "fluxai-test-secret-that-is-at-least-32-chars";
+
+  it("creates a signed token that verifies", async () => {
+    const token = await createCsrfToken(secret);
+    assert.match(token, /^[a-f0-9]{64}\.[a-f0-9]{64}$/);
+    assert.equal(await verifyCsrfToken(token, secret), true);
+  });
+
+  it("rejects a tampered nonce or signature", async () => {
+    const token = await createCsrfToken(secret);
+    const [nonce, signature] = token.split(".");
+    assert.ok(nonce);
+    assert.ok(signature);
+
+    const tamperedNonce = `${
+      nonce[0] === "0" ? "1" : "0"
+    }${nonce.slice(1)}.${signature}`;
+    const tamperedSignature = `${nonce}.${
+      signature[0] === "0" ? "1" : "0"
+    }${signature.slice(1)}`;
+
+    assert.equal(await verifyCsrfToken(tamperedNonce, secret), false);
+    assert.equal(await verifyCsrfToken(tamperedSignature, secret), false);
+  });
+
+  it("rejects a token signed with a different secret", async () => {
+    const token = await createCsrfToken(secret);
+    assert.equal(
+      await verifyCsrfToken(
+        token,
+        "a-different-secret-that-is-also-32-chars"
+      ),
+      false
+    );
+  });
+
+  it("rejects malformed tokens", async () => {
+    assert.equal(await verifyCsrfToken("", secret), false);
+    assert.equal(await verifyCsrfToken("not-a-token", secret), false);
+    assert.equal(await verifyCsrfToken("a.b.c", secret), false);
+  });
+
+  it("uses secure, HTTP-only, same-site cookie options", () => {
+    const options = getCsrfCookieOptions(true);
+    assert.equal(options.httpOnly, true);
+    assert.equal(options.secure, true);
+    assert.equal(options.sameSite, "lax");
+    assert.equal(options.path, "/");
+  });
+});

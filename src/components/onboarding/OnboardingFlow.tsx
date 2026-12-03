@@ -15,6 +15,7 @@ import styles from "./OnboardingFlow.module.css";
 interface OnboardingFlowProps {
   initialWorkspaceName: string;
   freePlan: PublicPlanDto;
+  csrfToken: string;
 }
 
 type DefaultFocus = "CLIPS_AND_DOCX" | "SHORT_CLIPS" | "DOCX_DELIVERABLES";
@@ -24,6 +25,7 @@ const initialState: ActionResult<{ redirectTo: string }> | null = null;
 export function OnboardingFlow({
   initialWorkspaceName,
   freePlan,
+  csrfToken,
 }: OnboardingFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [workspaceName, setWorkspaceName] = useState(initialWorkspaceName);
@@ -88,7 +90,8 @@ export function OnboardingFlow({
             </div>
           ) : null}
 
-          <form action={formAction} method="post">
+          <form action={formAction}>
+            <input type="hidden" name="csrfToken" value={csrfToken} />
             <input type="hidden" name="workspaceName" value={workspaceName} />
             <input type="hidden" name="defaultFocus" value={defaultFocus} />
 

@@ -6,12 +6,24 @@ import {
   UsagePeriodStatus,
   WorkspaceRole,
 } from "@prisma/client";
-import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import {
+  DUMMY_PASSWORD_HASH,
+  hashPassword,
+  verifyPassword,
+} from "@/lib/auth/password";
 import { createSession, revokeSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { ActionResult, fail, ok } from "@/lib/validation/errors";
 import { LoginInput, SignupInput } from "@/lib/validation/auth";
+import { normalizeEmail } from "@/lib/validation/fields";
+import {
+  checkLoginThrottle,
+  checkSignupThrottle,
+  clearLoginEmailThrottle,
+  recordLoginFailure,
+  recordSignupFailure,
+} from "@/server/services/auth-throttle-service";
 import { queueInitialVerificationEmail } from "@/server/services/email-verification-service";
 import { queueWelcomeEmail } from "@/server/services/welcome-email-service";
 
@@ -26,24 +38,50 @@ function buildWorkspaceSlug(name: string): string {
 }
 
 export async function registerUser(
-  input: SignupInput
+  input: SignupInput,
+  clientIp: string
 ): Promise<ActionResult<{ redirectTo: string }>> {
   const correlationId = createCorrelationId();
-  const normalizedEmail = input.email.toLowerCase();
+  const normalizedEmail = normalizeEmail(input.email);
 
   try {
+    const throttle = await checkSignupThrottle(
+      normalizedEmail,
+      clientIp,
+      correlationId
+    );
+
+    if (throttle.blocked) {
+      // Keep the response identical to an existing-account response so the
+      // throttle itself cannot become an enumeration signal.
+      return fail(
+        "AUTH_SIGNUP_EMAIL_UNAVAILABLE",
+        "We could not create an account with those details.",
+        "Try signing in, or use a different email address.",
+        correlationId,
+        { email: "This email cannot be used for a new account." }
+      );
+    }
+
+    // Hash before the existence check so response timing does not reveal
+    // whether the email is already registered.
+    const passwordHash = await hashPassword(input.password);
+
     const existing = await prisma.user.findUnique({
       where: { email: normalizedEmail },
       select: { id: true },
     });
 
     if (existing) {
+      await recordSignupFailure(normalizedEmail, clientIp, correlationId);
+      // Do not confirm that the address is registered. Signup is another
+      // account-enumeration surface, just like login and password reset.
       return fail(
-        "AUTH_EMAIL_IN_USE",
-        "An account with this email already exists.",
-        "Sign in with your existing account or use a different email address.",
+        "AUTH_SIGNUP_EMAIL_UNAVAILABLE",
+        "We could not create an account with those details.",
+        "Try signing in, or use a different email address.",
         correlationId,
-        { email: "An account with this email already exists." }
+        { email: "This email cannot be used for a new account." }
       );
     }
 
@@ -68,7 +106,6 @@ export async function registerUser(
       );
     }
 
-    const passwordHash = await hashPassword(input.password);
     const now = new Date();
     const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const initialWorkspaceName = `${input.name.split(" ")[0] || "Personal"}'s Workspace`;
@@ -151,6 +188,8 @@ export async function registerUser(
       return { userId: user.id, workspaceId: workspace.id };
     });
 
+    // Never reuse a pre-signup browser session.
+    await revokeSession();
     await createSession(created.userId, created.workspaceId);
 
     queueInitialVerificationEmail({
@@ -186,12 +225,28 @@ export async function registerUser(
 }
 
 export async function authenticateUser(
-  input: LoginInput
+  input: LoginInput,
+  clientIp: string
 ): Promise<ActionResult<{ redirectTo: string }>> {
   const correlationId = createCorrelationId();
-  const normalizedEmail = input.email.toLowerCase();
+  const normalizedEmail = normalizeEmail(input.email);
 
   try {
+    const throttle = await checkLoginThrottle(
+      normalizedEmail,
+      clientIp,
+      correlationId
+    );
+
+    if (throttle.blocked) {
+      return fail(
+        "AUTH_RATE_LIMITED",
+        "Too many sign-in attempts.",
+        `Try again in ${throttle.retryAfterSeconds} seconds.`,
+        correlationId
+      );
+    }
+
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
       select: {
@@ -208,17 +263,15 @@ export async function authenticateUser(
       },
     });
 
-    if (!user || !user.passwordHash) {
-      return fail(
-        "AUTH_INVALID_CREDENTIALS",
-        "Invalid email or password.",
-        "Check your email and password and try again.",
-        correlationId
-      );
-    }
+    // Always verify a hash, even for an unknown email, so response timing does
+    // not reveal whether the account exists.
+    const valid = await verifyPassword(
+      input.password,
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH
+    );
 
-    const valid = await verifyPassword(input.password, user.passwordHash);
-    if (!valid) {
+    if (!user || !user.passwordHash || !valid) {
+      await recordLoginFailure(normalizedEmail, clientIp, correlationId);
       return fail(
         "AUTH_INVALID_CREDENTIALS",
         "Invalid email or password.",
@@ -232,14 +285,20 @@ export async function authenticateUser(
     );
 
     if (!activeMembership) {
+      await recordLoginFailure(normalizedEmail, clientIp, correlationId);
       return fail(
-        "WORKSPACE_NOT_FOUND",
-        "No active workspace was found for this account.",
-        "Contact support if you believe this is an error.",
+        "AUTH_INVALID_CREDENTIALS",
+        "Invalid email or password.",
+        "Check your email and password and try again.",
         correlationId
       );
     }
 
+    await clearLoginEmailThrottle(normalizedEmail);
+
+    // Rotate the session identifier on every successful login. A pre-login
+    // cookie must never be promoted into an authenticated session.
+    await revokeSession();
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },

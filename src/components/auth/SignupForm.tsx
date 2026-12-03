@@ -19,7 +19,11 @@ import styles from "./AuthShell.module.css";
 
 const initialState: ActionResult<{ redirectTo: string }> | null = null;
 
-export function SignupForm() {
+interface SignupFormProps {
+  csrfToken: string;
+}
+
+export function SignupForm({ csrfToken }: SignupFormProps) {
   const [state, formAction, isPending] = useActionState(
     signupAction,
     initialState
@@ -42,10 +46,10 @@ export function SignupForm() {
     <>
       <form
         action={formAction}
-        method="post"
         className={styles.form}
         noValidate
       >
+        <input type="hidden" name="csrfToken" value={csrfToken} />
         {error ? (
           <div className={styles.errorBanner} role="alert">
             <span>{error.message}</span>

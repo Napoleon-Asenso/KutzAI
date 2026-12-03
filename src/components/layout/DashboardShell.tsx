@@ -24,6 +24,7 @@ interface DashboardShellProps {
   userName: string | null;
   userEmail: string;
   emailVerified: boolean;
+  csrfToken: string;
   activeView: WorkspaceView;
   children: ReactNode;
 }
@@ -44,6 +45,7 @@ export function DashboardShell({
   userName,
   userEmail,
   emailVerified,
+  csrfToken,
   activeView,
   children,
 }: DashboardShellProps) {
@@ -67,7 +69,8 @@ export function DashboardShell({
             <span className={styles.workspaceName}>{workspaceName}</span>
             <span className={styles.workspaceRole}>{planName} plan</span>
           </div>
-          <form action={logoutAction} method="post">
+          <form action={logoutAction}>
+            <input type="hidden" name="csrfToken" value={csrfToken} />
             <Button type="submit" variant="ghost" size="sm" fullWidth>
               <LogOutIcon />
               <span>Sign out</span>
@@ -118,7 +121,7 @@ export function DashboardShell({
         <main id="main-content" className={styles.main}>
           {!emailVerified ? (
             <div className={styles.verificationWrap}>
-              <EmailVerificationCard email={userEmail} />
+              <EmailVerificationCard email={userEmail} csrfToken={csrfToken} />
             </div>
           ) : null}
           {children}

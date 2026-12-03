@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --conditions=react-server --test tests/unit/*.test.ts tests/security/*.test.ts",
+    "test": "node --import tsx --conditions=react-server --test tests/unit/*.test.ts tests/security/*.test.ts tests/integration/*.test.ts",
     "tokens:build": "node build-tokens.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

@@ -4,12 +4,19 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionContext } from "@/lib/auth/session";
-import { createCorrelationId } from "@/lib/observability/logger";
+import { createCorrelationId, logEvent } from "@/lib/observability/logger";
+import {
+  rotateCsrfToken,
+  validateCsrfFormData,
+  validateCsrfTokenValue,
+} from "@/lib/security/csrf";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import {
   emailVerificationSchema,
   loginSchema,
   onboardingSchema,
+  passwordResetRequestSchema,
+  passwordResetSchema,
   signupSchema,
 } from "@/lib/validation/auth";
 import { ActionResult, fail } from "@/lib/validation/errors";
@@ -23,6 +30,10 @@ import {
   verifyEmailCode,
 } from "@/server/services/email-verification-service";
 import { completeOnboarding } from "@/server/services/onboarding-service";
+import {
+  requestPasswordReset,
+  resetPassword,
+} from "@/server/services/password-reset-service";
 
 async function getClientIp(): Promise<string> {
   const headerStore = await headers();
@@ -46,11 +57,23 @@ function mapZodFieldErrors(
   return fieldErrors;
 }
 
+function csrfFailure(correlationId: string): ActionResult<never> {
+  return fail(
+    "AUTH_CSRF_INVALID",
+    "Your session expired before the request was sent.",
+    "Refresh the page and try again.",
+    correlationId
+  );
+}
+
 export async function signupAction(
   _prevState: ActionResult<{ redirectTo: string }> | null,
   formData: FormData
 ): Promise<ActionResult<{ redirectTo: string }>> {
   const correlationId = createCorrelationId();
+  if (!(await validateCsrfFormData(formData))) {
+    return csrfFailure(correlationId);
+  }
   const ip = await getClientIp();
   const rate = checkRateLimit(`signup:${ip}`, 10, 60_000);
   if (!rate.allowed) {
@@ -78,8 +101,9 @@ export async function signupAction(
     );
   }
 
-  const result = await registerUser(parsed.data);
+  const result = await registerUser(parsed.data, ip);
   if (result.ok) {
+    await rotateCsrfToken();
     redirect(result.data.redirectTo);
   }
   return result;
@@ -90,6 +114,9 @@ export async function loginAction(
   formData: FormData
 ): Promise<ActionResult<{ redirectTo: string }>> {
   const correlationId = createCorrelationId();
+  if (!(await validateCsrfFormData(formData))) {
+    return csrfFailure(correlationId);
+  }
   const ip = await getClientIp();
   const rate = checkRateLimit(`login:${ip}`, 15, 60_000);
   if (!rate.allowed) {
@@ -116,8 +143,9 @@ export async function loginAction(
     );
   }
 
-  const result = await authenticateUser(parsed.data);
+  const result = await authenticateUser(parsed.data, ip);
   if (result.ok) {
+    await rotateCsrfToken();
     redirect(result.data.redirectTo);
   }
   return result;
@@ -128,6 +156,9 @@ export async function completeOnboardingAction(
   formData: FormData
 ): Promise<ActionResult<{ redirectTo: string }>> {
   const correlationId = createCorrelationId();
+  if (!(await validateCsrfFormData(formData))) {
+    return csrfFailure(correlationId);
+  }
   const parsed = onboardingSchema.safeParse({
     workspaceName: formData.get("workspaceName"),
     defaultFocus: formData.get("defaultFocus"),
@@ -155,6 +186,9 @@ export async function verifyEmailAction(
   formData: FormData
 ): Promise<ActionResult<{ verified: true }>> {
   const correlationId = createCorrelationId();
+  if (!(await validateCsrfFormData(formData))) {
+    return csrfFailure(correlationId);
+  }
   const session = await getSessionContext();
   if (!session) {
     return fail(
@@ -204,10 +238,13 @@ export async function verifyEmailAction(
   return result;
 }
 
-export async function resendVerificationEmailAction(): Promise<
-  ActionResult<{ sentAt: string }>
-> {
+export async function resendVerificationEmailAction(
+  csrfToken: string
+): Promise<ActionResult<{ sentAt: string }>> {
   const correlationId = createCorrelationId();
+  if (!(await validateCsrfTokenValue(csrfToken))) {
+    return csrfFailure(correlationId);
+  }
   const session = await getSessionContext();
   if (!session) {
     return fail(
@@ -235,7 +272,87 @@ export async function resendVerificationEmailAction(): Promise<
   return resendVerificationEmail(session.userId);
 }
 
-export async function logoutAction(): Promise<void> {
+export async function requestPasswordResetAction(
+  _prevState: ActionResult<{ submitted: true }> | null,
+  formData: FormData
+): Promise<ActionResult<{ submitted: true }>> {
+  const correlationId = createCorrelationId();
+  if (!(await validateCsrfFormData(formData))) {
+    return csrfFailure(correlationId);
+  }
+
+  const parsed = passwordResetRequestSchema.safeParse({
+    email: formData.get("email"),
+  });
+
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      "Please enter a valid email address.",
+      "Review the email and submit again.",
+      correlationId,
+      mapZodFieldErrors(parsed.error.issues)
+    );
+  }
+
+  const ip = await getClientIp();
+  return requestPasswordReset(parsed.data, ip);
+}
+
+export async function resetPasswordAction(
+  _prevState: ActionResult<{ reset: true }> | null,
+  formData: FormData
+): Promise<ActionResult<{ reset: true }>> {
+  const correlationId = createCorrelationId();
+  if (!(await validateCsrfFormData(formData))) {
+    return csrfFailure(correlationId);
+  }
+
+  const parsed = passwordResetSchema.safeParse({
+    token: formData.get("token"),
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+
+  if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path[0] === "token")) {
+      return fail(
+        "AUTH_PASSWORD_RESET_INVALID",
+        "This password reset link is invalid or expired.",
+        "Request a new reset link and try again.",
+        correlationId
+      );
+    }
+
+    return fail(
+      "VALIDATION_ERROR",
+      "Please fix the highlighted fields.",
+      "Review the form errors and submit again.",
+      correlationId,
+      mapZodFieldErrors(parsed.error.issues)
+    );
+  }
+
+  const ip = await getClientIp();
+  const result = await resetPassword(parsed.data, ip);
+  if (result.ok) {
+    await rotateCsrfToken();
+  }
+  return result;
+}
+
+export async function logoutAction(formData: FormData): Promise<void> {
+  const correlationId = createCorrelationId();
+  if (!(await validateCsrfFormData(formData))) {
+    logEvent("warn", "Logout request had an invalid CSRF token", {
+      correlationId,
+      errorCode: "AUTH_CSRF_INVALID",
+    });
+  }
+
+  // Logout always invalidates the server-side session, even if the CSRF token
+  // was stale, so a browser cannot be left in a half-authenticated state.
   await signOutUser();
+  await rotateCsrfToken();
   redirect("/login");
 }

@@ -9,6 +9,14 @@ import bcrypt from "bcryptjs";
 export const PASSWORD_BCRYPT_COST = 12;
 
 /**
+ * A real bcrypt hash used when an account is not found. Verifying against it
+ * keeps failed-login timing close to a wrong-password failure so the response
+ * does not reveal whether the email exists.
+ */
+export const DUMMY_PASSWORD_HASH =
+  "$2b$12$a14HgFXEkrJVYkjNaWfyy.QsYLZ98vPnI0J.aPcmA8vdfxq6DYD4q";
+
+/**
  * Hashes a plaintext password with a fresh random bcrypt salt. The salt is
  * generated per call and embedded in the returned `$2b$12$...` hash, so two
  * identical passwords never produce the same hash.

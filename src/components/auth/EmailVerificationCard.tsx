@@ -15,12 +15,14 @@ import styles from "./EmailVerificationCard.module.css";
 
 interface EmailVerificationCardProps {
   email: string;
+  csrfToken: string;
 }
 
 const initialVerifyState: ActionResult<{ verified: true }> | null = null;
 
 export function EmailVerificationCard({
   email,
+  csrfToken,
 }: EmailVerificationCardProps) {
   const router = useRouter();
   const [verifyState, verifyFormAction, isVerifying] = useActionState(
@@ -37,14 +39,22 @@ export function EmailVerificationCard({
   const isVerified = Boolean(verifyState?.ok);
 
   useEffect(() => {
-    if (isVerified) {
-      router.refresh();
+    if (!isVerified) {
+      return;
     }
+
+    const timeoutId = window.setTimeout(() => {
+      router.refresh();
+    }, 5000);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
   }, [isVerified, router]);
 
   function handleResend() {
     startResend(async () => {
-      const result = await resendVerificationEmailAction();
+      const result = await resendVerificationEmailAction(csrfToken);
       setResendState(result);
     });
   }
@@ -84,10 +94,10 @@ export function EmailVerificationCard({
 
       <form
         action={verifyFormAction}
-        method="post"
         className={styles.form}
         noValidate
       >
+        <input type="hidden" name="csrfToken" value={csrfToken} />
         <Input
           id="email-verification-code"
           name="code"

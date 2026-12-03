@@ -15,7 +15,11 @@ import styles from "./AuthShell.module.css";
 
 const initialState: ActionResult<{ redirectTo: string }> | null = null;
 
-export function LoginForm() {
+interface LoginFormProps {
+  csrfToken: string;
+}
+
+export function LoginForm({ csrfToken }: LoginFormProps) {
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState
@@ -27,10 +31,10 @@ export function LoginForm() {
     <>
       <form
         action={formAction}
-        method="post"
         className={styles.form}
         noValidate
       >
+        <input type="hidden" name="csrfToken" value={csrfToken} />
         {error ? (
           <div className={styles.errorBanner} role="alert">
             <span>{error.message}</span>
@@ -67,6 +71,12 @@ export function LoginForm() {
           className={styles.control}
           error={error?.fieldErrors?.password}
         />
+
+        <p className={styles.helperRow}>
+          <Link href="/login/forgot-password" className={styles.footerLink}>
+            Forgot password?
+          </Link>
+        </p>
 
         <Button
           type="submit"

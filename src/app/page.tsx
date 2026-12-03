@@ -5,6 +5,7 @@ import { MarketingLanding } from "@/components/marketing/marketing-landing";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { getSessionContext } from "@/lib/auth/session";
 import { getPlanByTier } from "@/lib/plans/catalog";
+import { getCsrfTokenForPage } from "@/lib/security/csrf";
 import { buildSeoMetadata } from "@/lib/seo/metadata";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/seo/site";
 
@@ -55,10 +56,13 @@ export default async function HomePage() {
     throw new Error("Free plan is not seeded in the database.");
   }
 
+  const csrfToken = await getCsrfTokenForPage();
+
   return (
     <OnboardingFlow
       initialWorkspaceName={session.workspaceName}
       freePlan={freePlan}
+      csrfToken={csrfToken}
     />
   );
 }

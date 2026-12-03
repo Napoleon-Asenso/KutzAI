@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
 import styles from "./AuthShell.module.css";
 
-export type AuthMode = "signin" | "signup";
+export type AuthMode = "signin" | "signup" | "recovery";
 
 interface AuthShellProps {
   mode: AuthMode;
@@ -19,7 +19,7 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
         <Link href="/" className={styles.brand}>
           fluxAi
         </Link>
-        {mode === "signup" ? (
+        {mode !== "signin" ? (
           <Link href="/login" className={styles.headerLink}>
             Sign in
           </Link>

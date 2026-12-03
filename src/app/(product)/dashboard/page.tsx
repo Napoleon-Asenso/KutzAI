@@ -9,6 +9,7 @@ import { EditorView } from "@/components/workspace/views/editor-view";
 import { ScheduledPostsView } from "@/components/workspace/views/scheduled-posts-view";
 import { SettingsView } from "@/components/workspace/views/settings-view";
 import { getSessionContext } from "@/lib/auth/session";
+import { getCsrfTokenForPage } from "@/lib/security/csrf";
 import { buildSeoMetadata } from "@/lib/seo/metadata";
 import {
   parseWorkspaceView,
@@ -117,6 +118,7 @@ export default async function DashboardPage({
   }
 
   const { data, content } = await loadWorkspaceView(view);
+  const csrfToken = await getCsrfTokenForPage();
 
   return (
     <DashboardShell
@@ -126,6 +128,7 @@ export default async function DashboardPage({
       userName={data.user.name}
       userEmail={data.user.email}
       emailVerified={session.emailVerified !== null}
+      csrfToken={csrfToken}
       activeView={view}
     >
       {content}

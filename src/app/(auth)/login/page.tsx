@@ -4,6 +4,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { getSessionContext } from "@/lib/auth/session";
+import { getCsrfTokenForPage } from "@/lib/security/csrf";
 import { buildSeoMetadata } from "@/lib/seo/metadata";
 
 type AuthMode = "signin" | "signup";
@@ -50,6 +51,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   const mode = parseAuthMode((await searchParams).mode);
   const isSignup = mode === "signup";
+  const csrfToken = await getCsrfTokenForPage();
 
   return (
     <AuthShell
@@ -61,7 +63,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           : "Access your workspace, transcripts, cut lists, and deliverables."
       }
     >
-      {isSignup ? <SignupForm /> : <LoginForm />}
+      {isSignup ? (
+        <SignupForm csrfToken={csrfToken} />
+      ) : (
+        <LoginForm csrfToken={csrfToken} />
+      )}
     </AuthShell>
   );
 }

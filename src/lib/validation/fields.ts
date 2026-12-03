@@ -135,6 +135,15 @@ export const EMAIL_ERROR = "Enter a valid email address.";
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Normalizes account emails before validation, storage, or lookup.
+ * PostgreSQL unique indexes are case-sensitive by default, so allowing mixed
+ * case would let two accounts claim the same address.
+ */
+export function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
 export function validateEmail(value: string): string | undefined {
   const trimmed = value.trim();
   if (trimmed.length === 0) {

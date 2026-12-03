@@ -4,14 +4,11 @@ import { buildWelcomeEmail } from "@/lib/email/welcome-message";
 import { prisma } from "@/lib/db/prisma";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { getEmailProvider } from "@/lib/providers/email";
+import { normalizeEmail } from "@/lib/validation/fields";
 
 interface WelcomeTarget {
   userId: string;
   email: string;
-}
-
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
 }
 
 /**

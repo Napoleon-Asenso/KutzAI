@@ -17,6 +17,8 @@ describe("password transport", () => {
       "src/components/auth/LoginForm.tsx",
       "src/components/auth/SignupForm.tsx",
       "src/components/auth/EmailVerificationCard.tsx",
+      "src/components/auth/ForgotPasswordForm.tsx",
+      "src/components/auth/ResetPasswordForm.tsx",
       "src/components/onboarding/OnboardingFlow.tsx",
     ];
 
@@ -25,7 +27,16 @@ describe("password transport", () => {
       assert.ok(formTags.length > 0, `${file} must contain a form`);
 
       for (const tag of formTags) {
-        assert.match(tag, /method="post"/, `${file} must submit with POST`);
+        assert.doesNotMatch(
+          tag,
+          /method\s*=\s*["']get["']/i,
+          `${file} must never submit credentials with GET`
+        );
+        assert.match(
+          tag,
+          /action=\{[^}]+\}/,
+          `${file} must submit through a Server Action (POST)`
+        );
       }
     }
   });
