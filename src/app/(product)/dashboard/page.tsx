@@ -125,6 +125,7 @@ export default async function DashboardPage({
       availableCredits={data.credits.availableBalance}
       userName={data.user.name}
       userEmail={data.user.email}
+      emailVerified={session.emailVerified !== null}
       activeView={view}
     >
       {content}

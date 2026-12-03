@@ -40,6 +40,7 @@ export interface SessionContext {
   userId: string;
   email: string;
   name: string | null;
+  emailVerified: Date | null;
   onboardingCompletedAt: Date | null;
   workspaceId: string;
   workspaceName: string;
@@ -136,6 +137,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
           id: true,
           email: true,
           name: true,
+          emailVerified: true,
           onboardingCompletedAt: true,
           memberships: {
             orderBy: { createdAt: "asc" },
@@ -181,6 +183,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     userId: session.user.id,
     email: session.user.email,
     name: session.user.name,
+    emailVerified: session.user.emailVerified,
     onboardingCompletedAt: session.user.onboardingCompletedAt,
     workspaceId: selected.workspace.id,
     workspaceName: selected.workspace.name,

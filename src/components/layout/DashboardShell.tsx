@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { EmailVerificationCard } from "@/components/auth/EmailVerificationCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import {
@@ -22,6 +23,7 @@ interface DashboardShellProps {
   availableCredits: number;
   userName: string | null;
   userEmail: string;
+  emailVerified: boolean;
   activeView: WorkspaceView;
   children: ReactNode;
 }
@@ -41,6 +43,7 @@ export function DashboardShell({
   availableCredits,
   userName,
   userEmail,
+  emailVerified,
   activeView,
   children,
 }: DashboardShellProps) {
@@ -64,7 +67,7 @@ export function DashboardShell({
             <span className={styles.workspaceName}>{workspaceName}</span>
             <span className={styles.workspaceRole}>{planName} plan</span>
           </div>
-          <form action={logoutAction}>
+          <form action={logoutAction} method="post">
             <Button type="submit" variant="ghost" size="sm" fullWidth>
               <LogOutIcon />
               <span>Sign out</span>
@@ -113,6 +116,11 @@ export function DashboardShell({
         </header>
 
         <main id="main-content" className={styles.main}>
+          {!emailVerified ? (
+            <div className={styles.verificationWrap}>
+              <EmailVerificationCard email={userEmail} />
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

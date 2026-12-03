@@ -1,10 +1,13 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getSessionContext } from "@/lib/auth/session";
 import { createCorrelationId } from "@/lib/observability/logger";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import {
+  emailVerificationSchema,
   loginSchema,
   onboardingSchema,
   signupSchema,
@@ -15,6 +18,10 @@ import {
   registerUser,
   signOutUser,
 } from "@/server/services/auth-service";
+import {
+  resendVerificationEmail,
+  verifyEmailCode,
+} from "@/server/services/email-verification-service";
 import { completeOnboarding } from "@/server/services/onboarding-service";
 
 async function getClientIp(): Promise<string> {
@@ -141,6 +148,91 @@ export async function completeOnboardingAction(
     redirect(result.data.redirectTo);
   }
   return result;
+}
+
+export async function verifyEmailAction(
+  _prevState: ActionResult<{ verified: true }> | null,
+  formData: FormData
+): Promise<ActionResult<{ verified: true }>> {
+  const correlationId = createCorrelationId();
+  const session = await getSessionContext();
+  if (!session) {
+    return fail(
+      "AUTH_REQUIRED",
+      "Sign in to verify your email.",
+      "Sign in again to continue.",
+      correlationId
+    );
+  }
+
+  const rate = checkRateLimit(
+    `verify-email:${session.userId}`,
+    10,
+    10 * 60_000
+  );
+  if (!rate.allowed) {
+    return fail(
+      "RATE_LIMITED",
+      "Too many verification attempts.",
+      `Wait ${rate.retryAfterSeconds} seconds and try again.`,
+      correlationId
+    );
+  }
+
+  const parsed = emailVerificationSchema.safeParse({
+    code: formData.get("code"),
+  });
+
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      "Please fix the highlighted field.",
+      "Enter the 4-digit code from your email.",
+      correlationId,
+      {
+        code:
+          parsed.error.issues[0]?.message ??
+          "Enter the 4-digit code from your email.",
+      }
+    );
+  }
+
+  const result = await verifyEmailCode(session.userId, parsed.data.code);
+  if (result.ok) {
+    revalidatePath("/dashboard");
+  }
+  return result;
+}
+
+export async function resendVerificationEmailAction(): Promise<
+  ActionResult<{ sentAt: string }>
+> {
+  const correlationId = createCorrelationId();
+  const session = await getSessionContext();
+  if (!session) {
+    return fail(
+      "AUTH_REQUIRED",
+      "Sign in to request a verification code.",
+      "Sign in again to continue.",
+      correlationId
+    );
+  }
+
+  const rate = checkRateLimit(
+    `resend-email-verification:${session.userId}`,
+    3,
+    10 * 60_000
+  );
+  if (!rate.allowed) {
+    return fail(
+      "RATE_LIMITED",
+      "Too many code requests.",
+      `Wait ${rate.retryAfterSeconds} seconds and try again.`,
+      correlationId
+    );
+  }
+
+  return resendVerificationEmail(session.userId);
 }
 
 export async function logoutAction(): Promise<void> {

@@ -189,6 +189,16 @@
   font-size: var(--semantics-typography-body-medium-font-size);
 }
 
+.searchInput::placeholder {
+  color: color-mix(
+    in srgb,
+    var(--theme-color-on-surface-variant) 60%,
+    transparent
+  );
+  font-size: var(--semantics-typography-label-medium-font-size);
+  line-height: var(--semantics-typography-label-medium-line-height);
+}
+
 .searchInput:focus,
 .searchInput:focus-visible {
   outline: none;
@@ -232,6 +242,10 @@
   padding: var(--semantics-spacing-72);
   max-width: var(--semantics-layout-adaptive-content-max-width);
   width: 100%;
+}
+
+.verificationWrap {
+  margin-bottom: var(--semantics-spacing-32);
 }
 
 @media (max-width: 74.99875rem) {

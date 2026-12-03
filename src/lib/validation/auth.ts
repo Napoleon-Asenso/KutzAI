@@ -51,6 +51,13 @@ export const loginSchema = z.object({
     .max(128, "Password must be 128 characters or fewer."),
 });
 
+export const emailVerificationSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Enter the 4-digit code from your email."),
+});
+
 export const onboardingSchema = z.object({
   workspaceName: z
     .string()
@@ -62,4 +69,5 @@ export const onboardingSchema = z.object({
 
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type EmailVerificationInput = z.infer<typeof emailVerificationSchema>;
 export type OnboardingInput = z.infer<typeof onboardingSchema>;

@@ -1,17 +1,18 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import bcrypt from "bcryptjs";
 import {
   CreditTransactionKind,
   PlanTier,
   UsagePeriodStatus,
   WorkspaceRole,
 } from "@prisma/client";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, revokeSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { ActionResult, fail, ok } from "@/lib/validation/errors";
 import { LoginInput, SignupInput } from "@/lib/validation/auth";
+import { queueInitialVerificationEmail } from "@/server/services/email-verification-service";
 
 function buildWorkspaceSlug(name: string): string {
   const base = name
@@ -66,7 +67,7 @@ export async function registerUser(
       );
     }
 
-    const passwordHash = await bcrypt.hash(input.password, 12);
+    const passwordHash = await hashPassword(input.password);
     const now = new Date();
     const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const initialWorkspaceName = `${input.name.split(" ")[0] || "Personal"}'s Workspace`;
@@ -151,6 +152,11 @@ export async function registerUser(
 
     await createSession(created.userId, created.workspaceId);
 
+    queueInitialVerificationEmail({
+      userId: created.userId,
+      email: normalizedEmail,
+    });
+
     logEvent("info", "User signed up and personal workspace created", {
       correlationId,
       userId: created.userId,
@@ -205,7 +211,7 @@ export async function authenticateUser(
       );
     }
 
-    const valid = await bcrypt.compare(input.password, user.passwordHash);
+    const valid = await verifyPassword(input.password, user.passwordHash);
     if (!valid) {
       return fail(
         "AUTH_INVALID_CREDENTIALS",

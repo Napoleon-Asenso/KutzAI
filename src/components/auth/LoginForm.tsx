@@ -25,7 +25,12 @@ export function LoginForm() {
 
   return (
     <>
-      <form action={formAction} className={styles.form} noValidate>
+      <form
+        action={formAction}
+        method="post"
+        className={styles.form}
+        noValidate
+      >
         {error ? (
           <div className={styles.errorBanner} role="alert">
             <span>{error.message}</span>

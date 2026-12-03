@@ -44,6 +44,8 @@
     var(--theme-color-on-surface-variant) 60%,
     transparent
   );
+  font-size: var(--semantics-typography-label-medium-font-size);
+  line-height: var(--semantics-typography-label-medium-line-height);
 }
 
 .input:hover:not(:disabled) {

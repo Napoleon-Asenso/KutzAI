@@ -88,7 +88,7 @@ export function OnboardingFlow({
             </div>
           ) : null}
 
-          <form action={formAction}>
+          <form action={formAction} method="post">
             <input type="hidden" name="workspaceName" value={workspaceName} />
             <input type="hidden" name="defaultFocus" value={defaultFocus} />
 

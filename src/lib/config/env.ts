@@ -11,6 +11,9 @@ const serverEnvSchema = z.object({
   FLUTTERWAVE_PLAN_CREATOR: z.string().optional().default(""),
   FLUTTERWAVE_PLAN_PRO: z.string().optional().default(""),
   FLUTTERWAVE_PLAN_AGENCY: z.string().optional().default(""),
+  EMAIL_PROVIDER: z.string().optional().default(""),
+  EMAIL_API_KEY: z.string().optional().default(""),
+  EMAIL_FROM: z.string().optional().default(""),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

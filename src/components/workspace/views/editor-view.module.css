@@ -135,6 +135,16 @@
     box-shadow 160ms ease;
 }
 
+.promptBox::placeholder {
+  color: color-mix(
+    in srgb,
+    var(--theme-color-on-surface-variant) 60%,
+    transparent
+  );
+  font-size: var(--semantics-typography-label-medium-font-size);
+  line-height: var(--semantics-typography-label-medium-line-height);
+}
+
 .promptBox:hover:not(:disabled) {
   border-color: var(--theme-color-outline);
   background-color: var(--theme-color-surface-container);
