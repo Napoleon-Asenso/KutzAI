@@ -5,11 +5,21 @@
   width: 100%;
 }
 
+.control {
+  position: relative;
+  width: 100%;
+}
+
 .label {
   font-size: var(--semantics-typography-label-large-font-size);
   line-height: var(--semantics-typography-label-large-line-height);
   font-weight: var(--semantics-typography-font-style-medium);
   color: var(--theme-color-on-surface);
+  transition: color 160ms ease;
+}
+
+.field:focus-within .label {
+  color: var(--theme-color-primary);
 }
 
 .input {
@@ -23,22 +33,37 @@
   font-size: var(--semantics-typography-body-large-font-size);
   line-height: var(--semantics-typography-body-large-line-height);
   transition:
-    border-color 1s ease,
-    background-color 1s ease,
-    box-shadow 1s ease;
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .input::placeholder {
-  color: var(--theme-color-on-surface-variant);
+  color: color-mix(
+    in srgb,
+    var(--theme-color-on-surface-variant) 60%,
+    transparent
+  );
 }
 
 .input:hover:not(:disabled) {
   border-color: var(--theme-color-outline);
+  background-color: var(--theme-color-surface-container-high);
 }
 
-.input:focus {
+.input:focus,
+.input:focus-visible {
   border-color: var(--theme-color-primary);
   background-color: var(--theme-color-surface-container-high);
+}
+
+/*
+ * Text inputs always match :focus-visible, even after a mouse click. Keep the
+ * global focus ring for Tab/AT focus and suppress it for pointer focus.
+ */
+:global(html[data-input-modality="pointer"]) .input:focus,
+:global(html[data-input-modality="pointer"]) .input:focus-visible {
+  outline: none;
 }
 
 .input:disabled {
@@ -49,6 +74,52 @@
 
 .inputError {
   border-color: var(--theme-color-error);
+}
+
+.inputError:hover:not(:disabled),
+.inputError:focus,
+.inputError:focus-visible {
+  border-color: var(--theme-color-error);
+}
+
+.passwordInput {
+  padding-right: calc(
+    var(--semantics-spacing-36) + var(--semantics-spacing-16)
+  );
+}
+
+.passwordToggle {
+  position: absolute;
+  top: 50%;
+  right: var(--semantics-spacing-8);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--semantics-spacing-36);
+  height: var(--semantics-spacing-36);
+  padding: 0;
+  border: 0;
+  border-radius: var(--semantics-shape-corner-small);
+  background-color: transparent;
+  color: var(--theme-color-on-surface-variant);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.passwordToggle:hover {
+  background-color: var(--theme-color-surface-container-high);
+  color: var(--theme-color-on-surface);
+}
+
+.passwordToggle:active {
+  background-color: var(--theme-color-surface-container-highest);
+}
+
+.passwordToggle:focus-visible {
+  outline-offset: var(--semantics-state-focus-indicator-offset);
 }
 
 .hint {

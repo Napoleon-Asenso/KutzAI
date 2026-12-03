@@ -109,6 +109,7 @@ export function OnboardingFlow({
                   label="Workspace name"
                   value={workspaceName}
                   onChange={(e) => setWorkspaceName(e.target.value)}
+                  onValueTrimmed={setWorkspaceName}
                   placeholder="My Creator Workspace"
                   error={nameError ?? serverError?.fieldErrors?.workspaceName}
                   required
@@ -148,6 +149,7 @@ export function OnboardingFlow({
                   aria-label="Default output focus"
                 >
                   <label
+                    htmlFor="onboarding-focus-clips-and-docx"
                     className={`${styles.optionCard} ${
                       defaultFocus === "CLIPS_AND_DOCX"
                         ? styles.optionCardSelected
@@ -155,8 +157,10 @@ export function OnboardingFlow({
                     }`}
                   >
                     <input
+                      id="onboarding-focus-clips-and-docx"
                       type="radio"
                       name="focus-choice"
+                      value="CLIPS_AND_DOCX"
                       checked={defaultFocus === "CLIPS_AND_DOCX"}
                       onChange={() => setDefaultFocus("CLIPS_AND_DOCX")}
                     />
@@ -172,6 +176,7 @@ export function OnboardingFlow({
                   </label>
 
                   <label
+                    htmlFor="onboarding-focus-short-clips"
                     className={`${styles.optionCard} ${
                       defaultFocus === "SHORT_CLIPS"
                         ? styles.optionCardSelected
@@ -179,8 +184,10 @@ export function OnboardingFlow({
                     }`}
                   >
                     <input
+                      id="onboarding-focus-short-clips"
                       type="radio"
                       name="focus-choice"
+                      value="SHORT_CLIPS"
                       checked={defaultFocus === "SHORT_CLIPS"}
                       onChange={() => setDefaultFocus("SHORT_CLIPS")}
                     />
@@ -196,6 +203,7 @@ export function OnboardingFlow({
                   </label>
 
                   <label
+                    htmlFor="onboarding-focus-docx-deliverables"
                     className={`${styles.optionCard} ${
                       defaultFocus === "DOCX_DELIVERABLES"
                         ? styles.optionCardSelected
@@ -203,8 +211,10 @@ export function OnboardingFlow({
                     }`}
                   >
                     <input
+                      id="onboarding-focus-docx-deliverables"
                       type="radio"
                       name="focus-choice"
+                      value="DOCX_DELIVERABLES"
                       checked={defaultFocus === "DOCX_DELIVERABLES"}
                       onChange={() => setDefaultFocus("DOCX_DELIVERABLES")}
                     />

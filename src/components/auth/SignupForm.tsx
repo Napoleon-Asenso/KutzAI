@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { ActionResult } from "@/lib/validation/errors";
+import {
+  validateEmail,
+  validateEmailWhileTyping,
+  validateFullName,
+  validateFullNameWhileTyping,
+} from "@/lib/validation/fields";
 import { signupAction } from "@/server/actions/auth";
 import { GoogleAuthOptions } from "./GoogleAuthOptions";
 import styles from "./AuthShell.module.css";
@@ -16,8 +22,15 @@ export function SignupForm() {
     signupAction,
     initialState
   );
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   const error = state && !state.ok ? state.error : null;
+  const isFormFilled =
+    name.trim().length > 0 &&
+    email.trim().length > 0 &&
+    password.length > 0;
 
   return (
     <>
@@ -43,6 +56,11 @@ export function SignupForm() {
           required
           className={styles.control}
           error={error?.fieldErrors?.name}
+          validate={validateFullNameWhileTyping}
+          validateOnBlur={validateFullName}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onValueTrimmed={setName}
         />
 
         <Input
@@ -55,6 +73,11 @@ export function SignupForm() {
           required
           className={styles.control}
           error={error?.fieldErrors?.email}
+          validate={validateEmailWhileTyping}
+          validateOnBlur={validateEmail}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          onValueTrimmed={setEmail}
         />
 
         <Input
@@ -68,6 +91,8 @@ export function SignupForm() {
           required
           className={styles.control}
           error={error?.fieldErrors?.password}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
         />
 
         <Button
@@ -75,7 +100,7 @@ export function SignupForm() {
           variant="primary"
           size="lg"
           fullWidth
-          disabled={isPending}
+          disabled={isPending || !isFormFilled}
           className={styles.controlButton}
         >
           {isPending ? "Creating workspace..." : "Create free account"}

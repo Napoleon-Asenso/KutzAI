@@ -69,6 +69,12 @@ summary,
   left: var(--semantics-spacing-16);
 }
 
+/* Auth owns the viewport; its card scrolls internally when space is short. */
+html:has([data-auth-shell]),
+body:has([data-auth-shell]) {
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -163,9 +163,14 @@
   border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
   color: var(--theme-color-on-surface-variant);
   transition:
-    background-color 1s ease,
-    border-color 1s ease,
-    box-shadow 1s ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.searchWrap:hover {
+  border-color: var(--theme-color-outline);
+  background-color: var(--theme-color-surface-container-high);
 }
 
 .searchWrap:focus-within {

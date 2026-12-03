@@ -5,6 +5,10 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { ActionResult } from "@/lib/validation/errors";
+import {
+  validateEmail,
+  validateEmailWhileTyping,
+} from "@/lib/validation/fields";
 import { loginAction } from "@/server/actions/auth";
 import { GoogleAuthOptions } from "./GoogleAuthOptions";
 import styles from "./AuthShell.module.css";
@@ -43,6 +47,8 @@ export function LoginForm() {
           required
           className={styles.control}
           error={error?.fieldErrors?.email}
+          validate={validateEmailWhileTyping}
+          validateOnBlur={validateEmail}
         />
 
         <Input

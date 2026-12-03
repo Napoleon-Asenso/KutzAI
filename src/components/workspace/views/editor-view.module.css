@@ -130,18 +130,26 @@
   color: var(--theme-color-on-surface);
   resize: vertical;
   transition:
-    background-color 1s ease,
-    border-color 1s ease,
-    box-shadow 1s ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .promptBox:hover:not(:disabled) {
   border-color: var(--theme-color-outline);
+  background-color: var(--theme-color-surface-container);
 }
 
+.promptBox:focus,
 .promptBox:focus-visible {
   border-color: var(--theme-color-primary);
   background-color: var(--theme-color-surface-container-high);
+  box-shadow: 0 0 0 var(--semantics-spacing-2)
+    color-mix(
+      in srgb,
+      var(--theme-color-state-focus-indicator) 32%,
+      transparent
+    );
 }
 
 .promptBox:disabled {

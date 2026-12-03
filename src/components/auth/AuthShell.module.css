@@ -1,10 +1,14 @@
 .shell {
+  height: 100vh;
+  height: 100dvh;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: var(--semantics-spacing-24) var(--semantics-spacing-16);
+  padding: var(--semantics-spacing-16);
   background-color: var(--theme-color-surface);
-  gap: var(--semantics-spacing-24);
+  gap: var(--semantics-spacing-16);
+  overflow: hidden;
 }
 
 .topBar {
@@ -67,7 +71,12 @@
 .cardWrap {
   width: 100%;
   max-width: calc(var(--semantics-layout-adaptive-supporting-pane-width) + var(--semantics-spacing-32));
-  margin: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-inline: auto;
+  overflow-y: auto;
 }
 
 /*
@@ -79,6 +88,9 @@
   background-color: transparent;
   border: 0;
   box-shadow: none;
+  padding: var(--semantics-spacing-20);
+  margin-block: auto;
+  flex-shrink: 0;
 }
 
 @media (max-width: 37.49875rem) {
@@ -92,7 +104,7 @@
   flex-direction: column;
   align-items: center;
   gap: var(--semantics-spacing-8);
-  margin-bottom: var(--semantics-spacing-24);
+  margin-bottom: var(--semantics-spacing-20);
   text-align: center;
 }
 
@@ -116,7 +128,7 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--semantics-spacing-16);
+  gap: var(--semantics-spacing-12);
 }
 
 /*
@@ -164,7 +176,7 @@
 }
 
 .footer {
-  margin-top: var(--semantics-spacing-20);
+  margin-top: var(--semantics-spacing-16);
   text-align: center;
   font-size: var(--semantics-typography-body-medium-font-size);
   color: var(--theme-color-on-surface-variant);

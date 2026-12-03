@@ -1,11 +1,23 @@
 import { z } from "zod";
+import {
+  countFullNameWords,
+  FULL_NAME_ERROR,
+  FULL_NAME_MIN_WORDS,
+  FULL_NAME_PATTERN,
+  FULL_NAME_WORDS_ERROR,
+} from "./fields";
 
 export const signupSchema = z.object({
   name: z
     .string()
     .trim()
     .min(2, "Enter your name (at least 2 characters).")
-    .max(80, "Name must be 80 characters or fewer."),
+    .max(80, "Name must be 80 characters or fewer.")
+    .regex(FULL_NAME_PATTERN, FULL_NAME_ERROR)
+    .refine(
+      (value) => countFullNameWords(value) >= FULL_NAME_MIN_WORDS,
+      FULL_NAME_WORDS_ERROR
+    ),
   email: z
     .string()
     .trim()

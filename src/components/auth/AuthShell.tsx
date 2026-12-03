@@ -14,7 +14,7 @@ interface AuthShellProps {
 
 export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
   return (
-    <main id="main-content" className={styles.shell}>
+    <main id="main-content" className={styles.shell} data-auth-shell>
       <header className={styles.topBar}>
         <Link href="/" className={styles.brand}>
           fluxAi
