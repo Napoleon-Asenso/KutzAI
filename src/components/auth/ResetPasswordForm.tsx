@@ -48,14 +48,14 @@ export function ResetPasswordForm({
 
   if (!token) {
     return (
-      <div className={styles.form}>
+      <div className={styles.form} role="status">
         <Badge variant="warning">Link expired</Badge>
         <p className={styles.subtitle}>
           This password reset link is invalid or expired. Request a new link to
           continue.
         </p>
         <p className={styles.footer}>
-          <Link href="/login/forgot-password" className={styles.footerLink}>
+          <Link href="/login?mode=reset" className={styles.footerLink}>
             Request a new link
           </Link>
         </p>
@@ -65,7 +65,7 @@ export function ResetPasswordForm({
 
   if (state?.ok) {
     return (
-      <div className={styles.form}>
+      <div className={styles.form} role="status">
         <Badge variant="success">Password updated</Badge>
         <p className={styles.subtitle}>
           Your password has been changed. Sign in with your new password.
@@ -135,18 +135,18 @@ export function ResetPasswordForm({
           variant="primary"
           size="lg"
           fullWidth
-          disabled={isPending || !isPasswordValid || !passwordsMatch}
+          loading={isPending}
+          loadingLabel="Updating password"
+          disabled={!isPasswordValid || !passwordsMatch}
           className={styles.controlButton}
         >
-          {isPending ? "Updating password..." : "Update password"}
+          Update password
         </Button>
-      </form>
 
-      <p className={styles.footer}>
-        <Link href="/login" className={styles.footerLink}>
-          Back to sign in
-        </Link>
-      </p>
+        <p className={styles.visuallyHidden} role="status" aria-live="polite">
+          {isPending ? "Updating your password. Please wait." : ""}
+        </p>
+      </form>
     </>
   );
 }

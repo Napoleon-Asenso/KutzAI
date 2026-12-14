@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   createCsrfToken,
   getCsrfCookieOptions,
+  isCredentialEntryPath,
+  shouldRotateCsrfTokenBeforeLogin,
   verifyCsrfToken,
 } from "../../src/lib/security/csrf-token";
 
@@ -55,5 +57,70 @@ describe("CSRF token", () => {
     assert.equal(options.secure, true);
     assert.equal(options.sameSite, "lax");
     assert.equal(options.path, "/");
+  });
+
+  it("rotates the CSRF token on every credential entry page", () => {
+    assert.equal(isCredentialEntryPath("/login"), true);
+    assert.equal(isCredentialEntryPath("/login/forgot-password"), true);
+    assert.equal(isCredentialEntryPath("/login/reset-password"), true);
+    assert.equal(isCredentialEntryPath("/dashboard"), false);
+    assert.equal(isCredentialEntryPath("/login/other"), false);
+  });
+
+  it("rotates before login only on full document loads", () => {
+    assert.equal(
+      shouldRotateCsrfTokenBeforeLogin({
+        method: "GET",
+        pathname: "/login",
+        fetchDest: "document",
+        accept: "text/html",
+      }),
+      true
+    );
+    assert.equal(
+      shouldRotateCsrfTokenBeforeLogin({
+        method: "GET",
+        pathname: "/login",
+        fetchDest: "empty",
+        accept: "text/x-component",
+      }),
+      false
+    );
+    assert.equal(
+      shouldRotateCsrfTokenBeforeLogin({
+        method: "GET",
+        pathname: "/login/reset-password",
+        fetchDest: null,
+        accept: "text/html,application/xhtml+xml",
+      }),
+      true
+    );
+    assert.equal(
+      shouldRotateCsrfTokenBeforeLogin({
+        method: "GET",
+        pathname: "/login/reset-password",
+        fetchDest: null,
+        accept: "text/x-component",
+      }),
+      false
+    );
+    assert.equal(
+      shouldRotateCsrfTokenBeforeLogin({
+        method: "POST",
+        pathname: "/login",
+        fetchDest: "document",
+        accept: "text/html",
+      }),
+      false
+    );
+    assert.equal(
+      shouldRotateCsrfTokenBeforeLogin({
+        method: "GET",
+        pathname: "/dashboard",
+        fetchDest: "document",
+        accept: "text/html",
+      }),
+      false
+    );
   });
 });

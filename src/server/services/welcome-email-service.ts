@@ -11,6 +11,24 @@ interface WelcomeTarget {
   email: string;
 }
 
+function getSafeEmailErrorDetails(err: unknown): {
+  detail: string;
+  providerCode?: string;
+  responseCode?: number;
+} {
+  if (!(err instanceof Error)) {
+    return { detail: "unknown" };
+  }
+  const extra = err as Error & { code?: unknown; responseCode?: unknown };
+  return {
+    detail: err.name,
+    ...(typeof extra.code === "string" ? { providerCode: extra.code } : {}),
+    ...(typeof extra.responseCode === "number"
+      ? { responseCode: extra.responseCode }
+      : {}),
+  };
+}
+
 /**
  * Confirms the account still exists and matches the email captured at signup,
  * then delivers the welcome message. The recipient address always comes from
@@ -60,7 +78,7 @@ async function deliverWelcomeEmail(target: WelcomeTarget): Promise<void> {
       correlationId,
       userId: target.userId,
       errorCode: "WELCOME_EMAIL_FAILED",
-      detail: err instanceof Error ? err.name : "unknown",
+      ...getSafeEmailErrorDetails(err),
     });
   }
 }

@@ -79,6 +79,11 @@ enum AuthThrottleKeyType {
   PASSWORD_RESET_IP
 }
 
+enum SignupRequestStatus {
+  PENDING
+  SUCCEEDED
+}
+
 enum SourceType {
   URL
   VIDEO
@@ -236,6 +241,7 @@ model User {
   jobs                Job[]                @relation("JobsCreated")
   emailVerification   EmailVerification?
   passwordResetTokens PasswordResetToken[]
+  signupRequests      SignupRequest[]
 }
 
 model EmailVerification {
@@ -251,6 +257,24 @@ model EmailVerification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+model SignupRequest {
+  id             String              @id @default(cuid())
+  idempotencyKey String              @unique
+  claimToken     String
+  email          String
+  status         SignupRequestStatus @default(PENDING)
+  userId         String?
+  workspaceId    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([status, createdAt])
 }
 
 model PasswordResetToken {
@@ -354,6 +378,7 @@ model Workspace {
   brandKits          BrandKit[]
   jobs               Job[]
   auditLogs          AuditLog[]
+  signupRequests     SignupRequest[]
 
   @@index([ownerId])
   @@index([deletedAt])

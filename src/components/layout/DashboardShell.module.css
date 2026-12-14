@@ -1,5 +1,7 @@
 .layout {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: grid;
   grid-template-columns: calc(var(--semantics-spacing-76) * 3 + var(--semantics-spacing-40)) 1fr;
   background-color: var(--theme-color-surface);
@@ -15,6 +17,9 @@
   background-color: var(--theme-color-surface);
   gap: var(--semantics-spacing-24);
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebarTop {
@@ -123,10 +128,13 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .topbar {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--semantics-spacing-16);
@@ -239,9 +247,18 @@
 
 .main {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--semantics-spacing-72);
   max-width: var(--semantics-layout-adaptive-content-max-width);
   width: 100%;
+}
+
+/* The main pane is a keyboard-scrollable region, so keep its focus ring
+   inside the clipped viewport shell. */
+.main:focus-visible {
+  outline-offset: calc(var(--semantics-spacing-4) * -1);
 }
 
 .verificationWrap {
@@ -251,6 +268,7 @@
 @media (max-width: 74.99875rem) {
   .layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .sidebar {

@@ -110,3 +110,101 @@
 .ghost:focus-visible:not(:disabled) {
   background-color: var(--theme-color-surface-container);
 }
+
+/*
+ * A loading button keeps its primary fill. The gray disabled style reads as
+ * "unavailable", but this control is actively working.
+ */
+.loading {
+  position: relative;
+  overflow: hidden;
+}
+
+.primary.loading:disabled {
+  background-color: var(--theme-color-primary);
+  color: var(--theme-color-on-primary);
+  border-color: var(--theme-color-primary);
+  cursor: progress;
+}
+
+/* A soft sweep reinforces progress without shifting the button or its text. */
+.primary.loading:disabled::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 45%;
+  background-image: linear-gradient(
+    100deg,
+    transparent,
+    color-mix(in srgb, var(--theme-color-on-primary) 18%, transparent),
+    transparent
+  );
+  transform: translateX(-160%);
+  animation: loadingSweep 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.loadingIcon {
+  flex-shrink: 0;
+  width: var(--semantics-spacing-16);
+  height: var(--semantics-spacing-16);
+  animation: loadingSpin 800ms linear infinite;
+}
+
+.loadingDots {
+  display: inline-flex;
+}
+
+.loadingDots > span {
+  animation: loadingDot 1.2s ease-in-out infinite;
+}
+
+.loadingDots > span:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.loadingDots > span:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+@keyframes loadingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loadingSweep {
+  0% {
+    transform: translateX(-160%);
+  }
+
+  60%,
+  100% {
+    transform: translateX(360%);
+  }
+}
+
+@keyframes loadingDot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingIcon,
+  .loadingDots > span,
+  .primary.loading:disabled::after {
+    animation: none;
+  }
+
+  .primary.loading:disabled::after {
+    display: none;
+  }
+}

@@ -73,7 +73,7 @@ export function LoginForm({ csrfToken }: LoginFormProps) {
         />
 
         <p className={styles.helperRow}>
-          <Link href="/login/forgot-password" className={styles.footerLink}>
+          <Link href="/login?mode=reset" className={styles.footerLink}>
             Forgot password?
           </Link>
         </p>
@@ -83,19 +83,17 @@ export function LoginForm({ csrfToken }: LoginFormProps) {
           variant="primary"
           size="lg"
           fullWidth
-          disabled={isPending}
+          loading={isPending}
+          loadingLabel="Signing in"
           className={styles.controlButton}
         >
-          {isPending ? "Signing in..." : "Sign in"}
+          Sign in
         </Button>
-      </form>
 
-      <p className={styles.footer}>
-        New to fluxAi?{" "}
-        <Link href="/login?mode=signup" className={styles.footerLink}>
-          Create a free workspace
-        </Link>
-      </p>
+        <p className={styles.visuallyHidden} role="status" aria-live="polite">
+          {isPending ? "Signing you in. Please wait." : ""}
+        </p>
+      </form>
     </>
   );
 }

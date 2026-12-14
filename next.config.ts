@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["nodemailer", "pg", "@prisma/adapter-pg"],
   async redirects() {
     return [
       { source: "/signup", destination: "/login?mode=signup", permanent: false },

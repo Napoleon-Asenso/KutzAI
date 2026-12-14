@@ -72,6 +72,10 @@ export const passwordResetSchema = z
     path: ["confirmPassword"],
   });
 
+export const signupIdempotencyKeySchema = z
+  .string()
+  .uuid("Refresh the signup page and try again.");
+
 export const emailVerificationSchema = z.object({
   code: z
     .string()
@@ -89,6 +93,9 @@ export const onboardingSchema = z.object({
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;
+export type SignupIdempotencyKey = z.infer<
+  typeof signupIdempotencyKeySchema
+>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type PasswordResetRequestInput = z.infer<
   typeof passwordResetRequestSchema

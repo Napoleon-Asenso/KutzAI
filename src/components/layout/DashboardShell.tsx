@@ -118,7 +118,7 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main id="main-content" className={styles.main}>
+        <main id="main-content" className={styles.main} tabIndex={0}>
           {!emailVerified ? (
             <div className={styles.verificationWrap}>
               <EmailVerificationCard email={userEmail} csrfToken={csrfToken} />

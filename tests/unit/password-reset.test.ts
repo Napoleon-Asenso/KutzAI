@@ -92,7 +92,7 @@ describe("password reset validation", () => {
 
 describe("password reset email", () => {
   it("includes the one-time link and expiry", () => {
-    const url = "https://app.example.com/login/reset-password?token=abc123";
+    const url = "https://app.example.com/login?mode=reset&token=abc123";
     const email = buildPasswordResetEmail(url, 30);
     assert.equal(email.subject, "Reset your fluxAi password");
     assert.match(email.text, /https:\/\/app\.example\.com/);

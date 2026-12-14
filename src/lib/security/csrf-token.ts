@@ -3,6 +3,49 @@ export const CSRF_HEADER_NAME = "x-fluxai-csrf";
 export const CSRF_FIELD_NAME = "csrfToken";
 export const CSRF_TOKEN_TTL_SECONDS = 12 * 60 * 60;
 
+const CREDENTIAL_ENTRY_PATHS = new Set([
+  "/login",
+  "/login/forgot-password",
+  "/login/reset-password",
+]);
+
+/**
+ * Credential entry pages get a fresh CSRF token on every page load. A token
+ * from a previous anonymous visit must never be reused for a sign-in or
+ * password reset submission.
+ */
+export function isCredentialEntryPath(pathname: string): boolean {
+  return CREDENTIAL_ENTRY_PATHS.has(pathname);
+}
+
+export interface PreLoginCsrfRequest {
+  method: string;
+  pathname: string;
+  fetchDest: string | null;
+  accept: string | null;
+}
+
+/**
+ * True only for a full document load of a credential entry page. RSC
+ * navigations and prefetches must not rotate the token because they can
+ * invalidate a form that is already open in another tab.
+ */
+export function shouldRotateCsrfTokenBeforeLogin(
+  request: PreLoginCsrfRequest
+): boolean {
+  if (request.method !== "GET" || !isCredentialEntryPath(request.pathname)) {
+    return false;
+  }
+
+  const accept = request.accept ?? "";
+  return (
+    request.fetchDest === "document" ||
+    (!request.fetchDest &&
+      accept.includes("text/html") &&
+      !accept.includes("text/x-component"))
+  );
+}
+
 const TOKEN_BYTES = 32;
 const SIGNATURE_BYTES = 32;
 const encoder = new TextEncoder();

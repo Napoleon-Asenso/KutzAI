@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -21,9 +20,13 @@ const initialState: ActionResult<{ redirectTo: string }> | null = null;
 
 interface SignupFormProps {
   csrfToken: string;
+  idempotencyKey: string;
 }
 
-export function SignupForm({ csrfToken }: SignupFormProps) {
+export function SignupForm({
+  csrfToken,
+  idempotencyKey,
+}: SignupFormProps) {
   const [state, formAction, isPending] = useActionState(
     signupAction,
     initialState
@@ -50,6 +53,11 @@ export function SignupForm({ csrfToken }: SignupFormProps) {
         noValidate
       >
         <input type="hidden" name="csrfToken" value={csrfToken} />
+        <input
+          type="hidden"
+          name="idempotencyKey"
+          value={idempotencyKey}
+        />
         {error ? (
           <div className={styles.errorBanner} role="alert">
             <span>{error.message}</span>
@@ -116,19 +124,18 @@ export function SignupForm({ csrfToken }: SignupFormProps) {
           variant="primary"
           size="lg"
           fullWidth
-          disabled={isPending || !isFormFilled}
+          loading={isPending}
+          loadingLabel="Creating workspace"
+          disabled={!isFormFilled}
           className={styles.controlButton}
         >
-          {isPending ? "Creating workspace..." : "Create free account"}
+          Create free account
         </Button>
-      </form>
 
-      <p className={styles.footer}>
-        Already have an account?{" "}
-        <Link href="/login" className={styles.footerLink}>
-          Login
-        </Link>
-      </p>
+        <p className={styles.visuallyHidden} role="status" aria-live="polite">
+          {isPending ? "Creating your account. Please wait." : ""}
+        </p>
+      </form>
     </>
   );
 }

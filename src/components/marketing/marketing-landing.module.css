@@ -1,5 +1,7 @@
 .page {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background-color: var(--theme-color-surface);
@@ -7,6 +9,7 @@
 }
 
 .header {
+  flex-shrink: 0;
   width: 100%;
   max-width: var(--semantics-layout-adaptive-content-max-width);
   margin: 0 auto;
@@ -53,6 +56,9 @@
 
 .main {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100%;
   max-width: var(--semantics-layout-adaptive-content-max-width);
   margin: 0 auto;
@@ -61,7 +67,14 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   gap: var(--semantics-spacing-48);
+}
+
+/* The main pane is a keyboard-scrollable region, so keep its focus ring
+   inside the clipped viewport shell. */
+.main:focus-visible {
+  outline-offset: calc(var(--semantics-spacing-4) * -1);
 }
 
 .hero {

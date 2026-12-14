@@ -17,6 +17,7 @@ import {
   onboardingSchema,
   passwordResetRequestSchema,
   passwordResetSchema,
+  signupIdempotencyKeySchema,
   signupSchema,
 } from "@/lib/validation/auth";
 import { ActionResult, fail } from "@/lib/validation/errors";
@@ -101,7 +102,19 @@ export async function signupAction(
     );
   }
 
-  const result = await registerUser(parsed.data, ip);
+  const idempotencyKey = signupIdempotencyKeySchema.safeParse(
+    formData.get("idempotencyKey")
+  );
+  if (!idempotencyKey.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      "We could not verify this signup request.",
+      "Refresh the page and try again.",
+      correlationId
+    );
+  }
+
+  const result = await registerUser(parsed.data, idempotencyKey.data, ip);
   if (result.ok) {
     await rotateCsrfToken();
     redirect(result.data.redirectTo);

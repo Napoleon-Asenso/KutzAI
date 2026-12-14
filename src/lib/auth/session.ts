@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { WorkspaceRole } from "@prisma/client";
 import {
+  getNextSessionExpiry,
   getSessionExpiryReason,
   SESSION_ABSOLUTE_TTL_MS,
   SESSION_IDLE_TTL_MS,
@@ -64,9 +65,18 @@ export async function createSession(
 
   await prisma.$transaction(async (tx) => {
     // Opportunistic cleanup: rows whose idle window has passed can never
-    // authenticate again. Absolute-age rows are rejected on read.
+    // authenticate again, and rows past the absolute age are dead even if
+    // they were never read after their last refresh.
+    const absoluteCutoff = new Date(
+      now.getTime() - SESSION_ABSOLUTE_TTL_MS
+    );
     await tx.session.deleteMany({
-      where: { expires: { lte: now } },
+      where: {
+        OR: [
+          { expires: { lte: now } },
+          { createdAt: { lte: absoluteCutoff } },
+        ],
+      },
     });
 
     await tx.session.create({
@@ -222,7 +232,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
       where: { id: session.id },
       data: {
         lastUsedAt: now,
-        expires: new Date(now.getTime() + SESSION_IDLE_TTL_MS),
+        expires: getNextSessionExpiry(session.createdAt, now),
       },
     });
   }

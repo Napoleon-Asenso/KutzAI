@@ -12,18 +12,27 @@ interface AuthShellProps {
   children: ReactNode;
 }
 
+const HEADER_LINKS: Record<
+  AuthMode,
+  { href: string; label: string }
+> = {
+  signin: { href: "/login?mode=signup", label: "Create account" },
+  signup: { href: "/login", label: "Sign in" },
+  recovery: { href: "/login", label: "Back to sign in" },
+};
+
 export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
+  const headerLink = HEADER_LINKS[mode];
+
   return (
     <main id="main-content" className={styles.shell} data-auth-shell>
       <header className={styles.topBar}>
         <Link href="/" className={styles.brand}>
           fluxAi
         </Link>
-        {mode !== "signin" ? (
-          <Link href="/login" className={styles.headerLink}>
-            Sign in
-          </Link>
-        ) : null}
+        <Link href={headerLink.href} className={styles.headerLink}>
+          {headerLink.label}
+        </Link>
       </header>
 
       <div className={styles.cardWrap}>

@@ -29,7 +29,7 @@ export function ForgotPasswordForm({ csrfToken }: ForgotPasswordFormProps) {
 
   if (state?.ok) {
     return (
-      <div className={styles.form}>
+      <div className={styles.form} role="status">
         <Badge variant="success">Check your inbox</Badge>
         <p className={styles.subtitle}>
           If an account exists for that email, we sent a password reset link.
@@ -80,19 +80,17 @@ export function ForgotPasswordForm({ csrfToken }: ForgotPasswordFormProps) {
           variant="primary"
           size="lg"
           fullWidth
-          disabled={isPending}
+          loading={isPending}
+          loadingLabel="Sending reset link"
           className={styles.controlButton}
         >
-          {isPending ? "Sending..." : "Send reset link"}
+          Send reset link
         </Button>
-      </form>
 
-      <p className={styles.footer}>
-        Remembered it?{" "}
-        <Link href="/login" className={styles.footerLink}>
-          Sign in
-        </Link>
-      </p>
+        <p className={styles.visuallyHidden} role="status" aria-live="polite">
+          {isPending ? "Sending your password reset link. Please wait." : ""}
+        </p>
+      </form>
     </>
   );
 }

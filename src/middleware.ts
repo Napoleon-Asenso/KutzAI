@@ -5,6 +5,7 @@ import {
   CSRF_HEADER_NAME,
   createCsrfToken,
   getCsrfCookieOptions,
+  shouldRotateCsrfTokenBeforeLogin,
   verifyCsrfToken,
 } from "@/lib/security/csrf-token";
 
@@ -14,8 +15,20 @@ export async function middleware(request: NextRequest) {
   const hasValidToken = existingToken
     ? await verifyCsrfToken(existingToken, env.AUTH_SECRET)
     : false;
+
+  // Rotate on full document loads of credential entry pages. RSC navigations
+  // and link prefetches are skipped so they cannot invalidate a form that is
+  // already open in the browser. A fresh token is issued again after every
+  // successful signup, login, reset, and logout.
+  const shouldRotateBeforeLogin = shouldRotateCsrfTokenBeforeLogin({
+    method: request.method,
+    pathname: request.nextUrl.pathname,
+    fetchDest: request.headers.get("sec-fetch-dest"),
+    accept: request.headers.get("accept"),
+  });
+  const shouldSetToken = !hasValidToken || shouldRotateBeforeLogin;
   const token =
-    hasValidToken && existingToken
+    hasValidToken && existingToken && !shouldRotateBeforeLogin
       ? existingToken
       : await createCsrfToken(env.AUTH_SECRET);
 
@@ -26,7 +39,7 @@ export async function middleware(request: NextRequest) {
     request: { headers: requestHeaders },
   });
 
-  if (!hasValidToken) {
+  if (shouldSetToken) {
     response.cookies.set(
       CSRF_COOKIE_NAME,
       token,

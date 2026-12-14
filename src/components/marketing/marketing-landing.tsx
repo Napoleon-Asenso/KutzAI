@@ -29,7 +29,7 @@ export function MarketingLanding() {
         </nav>
       </header>
 
-      <main id="main-content" className={styles.main}>
+      <main id="main-content" className={styles.main} tabIndex={0}>
         <section className={styles.hero} aria-labelledby="hero-heading">
           <h1 id="hero-heading" className={styles.title}>
             Turn long-form media and documents into publish-ready clips and

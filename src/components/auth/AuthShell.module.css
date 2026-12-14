@@ -78,11 +78,6 @@
   margin-inline: auto;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.cardWrap::-webkit-scrollbar {
-  display: none;
 }
 
 /*
@@ -161,6 +156,18 @@
 
 .form .controlButton {
   --auth-control-line-height: var(--semantics-typography-label-large-line-height);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: var(--semantics-spacing-1);
+  height: var(--semantics-spacing-1);
+  padding: 0;
+  margin: calc(var(--semantics-spacing-1) * -1);
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .errorBanner {

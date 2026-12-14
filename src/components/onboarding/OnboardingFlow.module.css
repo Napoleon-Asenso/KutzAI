@@ -1,9 +1,13 @@
 .page {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
   padding: var(--semantics-spacing-24) var(--semantics-spacing-16);
   background-color: var(--theme-color-surface);
   gap: var(--semantics-spacing-24);

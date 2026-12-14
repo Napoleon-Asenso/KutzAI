@@ -27,6 +27,7 @@ describe(
     let hashPasswordResetToken: ResetModule["hashPasswordResetToken"];
     let getPasswordResetExpiry: ResetModule["getPasswordResetExpiry"];
     let recordSignupFailure: ThrottleServiceModule["recordSignupFailure"];
+    let recordPasswordResetCompletionFailure: ThrottleServiceModule["recordPasswordResetCompletionFailure"];
     let checkSignupThrottle: ThrottleServiceModule["checkSignupThrottle"];
     let hashThrottleValue: ThrottleServiceModule["hashThrottleValue"];
 
@@ -34,6 +35,8 @@ describe(
     const email = `auth-it-${suffix}@example.test`;
     const signupEmail = `signup-it-${suffix}@example.test`;
     const signupIp = "198.51.100.77";
+    const resetEmail = `reset-it-${suffix}@example.test`;
+    const resetIp = "198.51.100.88";
     const correlationId = `auth-it-${suffix}`;
     let userId = "";
 
@@ -50,8 +53,12 @@ describe(
         hashPasswordResetToken,
         getPasswordResetExpiry,
       } = await import("../../src/lib/auth/password-reset"));
-      ({ recordSignupFailure, checkSignupThrottle, hashThrottleValue } =
-        await import("../../src/server/services/auth-throttle-service"));
+      ({
+        recordSignupFailure,
+        recordPasswordResetCompletionFailure,
+        checkSignupThrottle,
+        hashThrottleValue,
+      } = await import("../../src/server/services/auth-throttle-service"));
 
       const user = await prisma.user.create({
         data: {
@@ -82,6 +89,8 @@ describe(
               in: [
                 hashThrottleValue(signupEmail),
                 hashThrottleValue(signupIp),
+                hashThrottleValue(resetEmail),
+                hashThrottleValue(resetIp),
               ],
             },
           },
@@ -224,6 +233,37 @@ describe(
         null,
         "the IP scope has a higher threshold"
       );
+    });
+
+    it("charges reset token failures per email and IP", async () => {
+      await recordPasswordResetCompletionFailure(
+        resetEmail,
+        resetIp,
+        correlationId
+      );
+
+      const emailHash = hashThrottleValue(resetEmail);
+      const ipHash = hashThrottleValue(resetIp);
+      let rows = await prisma.authThrottle.findMany({
+        where: { keyHash: { in: [emailHash, ipHash] } },
+        select: { keyHash: true, attempts: true },
+      });
+      assert.equal(rows.length, 2);
+      for (const row of rows) {
+        assert.equal(row.attempts, 1);
+      }
+
+      // A token that does not resolve to an account can only charge the IP.
+      await recordPasswordResetCompletionFailure(null, resetIp, correlationId);
+      rows = await prisma.authThrottle.findMany({
+        where: { keyHash: { in: [emailHash, ipHash] } },
+        select: { keyHash: true, attempts: true },
+      });
+      assert.equal(
+        rows.find((row) => row.keyHash === emailHash)?.attempts,
+        1
+      );
+      assert.equal(rows.find((row) => row.keyHash === ipHash)?.attempts, 2);
     });
   }
 );

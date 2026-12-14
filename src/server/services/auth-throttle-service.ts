@@ -230,6 +230,41 @@ export async function recordPasswordResetFailure(
   ]);
 }
 
+export async function recordPasswordResetCompletionFailure(
+  normalizedEmail: string | null,
+  clientIp: string,
+  correlationId: string
+): Promise<void> {
+  const charges = [
+    recordAuthThrottleAttempt("PASSWORD_RESET_IP", clientIp, correlationId),
+  ];
+
+  if (normalizedEmail) {
+    charges.push(
+      recordAuthThrottleAttempt(
+        "PASSWORD_RESET_EMAIL",
+        normalizedEmail,
+        correlationId
+      )
+    );
+  }
+
+  await Promise.all(charges);
+  logEvent("warn", "Password reset completion failed", {
+    correlationId,
+    emailKeyPrefix: normalizedEmail
+      ? logKeyPrefix(normalizedEmail)
+      : undefined,
+    ipKeyPrefix: logKeyPrefix(clientIp),
+  });
+}
+
+export async function clearPasswordResetEmailThrottle(
+  normalizedEmail: string
+): Promise<void> {
+  await clearAuthThrottle("PASSWORD_RESET_EMAIL", normalizedEmail);
+}
+
 export async function clearPasswordResetIpThrottle(
   clientIp: string
 ): Promise<void> {

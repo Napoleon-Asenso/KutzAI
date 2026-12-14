@@ -5,13 +5,18 @@ import {
   generateEmailVerificationCode,
 } from "../../src/lib/auth/verification-code";
 import {
+  EMAIL_VERIFICATION_CODE_TTL_MS,
   EMAIL_VERIFICATION_MAX_ATTEMPTS,
   EMAIL_VERIFICATION_RESEND_COOLDOWN_MS,
+  getVerificationCodeExpiry,
   getVerificationResendCooldownRemainingMs,
   hasReachedVerificationAttemptLimit,
   isVerificationCodeExpired,
 } from "../../src/lib/auth/verification-policy";
-import { NodemailerEmailProvider } from "../../src/lib/providers/email/nodemailer-email-provider";
+import {
+  getTrustedSmtpCaCertificates,
+  NodemailerEmailProvider,
+} from "../../src/lib/providers/email/nodemailer-email-provider";
 import { emailVerificationSchema } from "../../src/lib/validation/auth";
 
 describe("email verification code", () => {
@@ -68,10 +73,27 @@ describe("nodemailer email provider", () => {
       /smtp:\/\/ or smtps:\/\//
     );
   });
+
+  it("trusts bundled and OS certificate roots without disabling verification", () => {
+    const certificates = getTrustedSmtpCaCertificates();
+
+    assert.ok(certificates, "expected CA certificates on this Node version");
+    assert.ok(certificates.length > 0);
+  });
 });
 
 describe("email verification policy", () => {
   const now = new Date("2026-12-03T12:00:00.000Z");
+
+  it("computes verification code expiry from the configured TTL window", () => {
+    const expiresAt = getVerificationCodeExpiry(now);
+    assert.equal(
+      expiresAt.getTime() - now.getTime(),
+      EMAIL_VERIFICATION_CODE_TTL_MS
+    );
+    assert.equal(isVerificationCodeExpired(expiresAt, now), false);
+    assert.equal(isVerificationCodeExpired(expiresAt, expiresAt), true);
+  });
 
   it("treats a code as expired at its exact expiry time", () => {
     assert.equal(isVerificationCodeExpired(now, now), true);

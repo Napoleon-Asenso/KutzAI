@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  getNextSessionExpiry,
   getSessionExpiryReason,
   SESSION_ABSOLUTE_TTL_MS,
   SESSION_IDLE_TTL_MS,
@@ -70,6 +71,22 @@ describe("session policy", () => {
         now
       ),
       true
+    );
+  });
+
+  it("never refreshes a session past its absolute lifetime", () => {
+    const freshCreatedAt = new Date(now.getTime() - 60 * 1000);
+    assert.equal(
+      getNextSessionExpiry(freshCreatedAt, now).getTime(),
+      now.getTime() + SESSION_IDLE_TTL_MS
+    );
+
+    const oldCreatedAt = new Date(
+      now.getTime() - SESSION_ABSOLUTE_TTL_MS + 60 * 1000
+    );
+    assert.equal(
+      getNextSessionExpiry(oldCreatedAt, now).getTime(),
+      oldCreatedAt.getTime() + SESSION_ABSOLUTE_TTL_MS
     );
   });
 });

@@ -23,9 +23,11 @@ import { normalizeEmail } from "@/lib/validation/fields";
 import {
   checkAuthThrottle,
   checkPasswordResetThrottle,
+  clearLoginEmailThrottle,
+  clearPasswordResetEmailThrottle,
   clearPasswordResetIpThrottle,
   hashThrottleValue,
-  recordAuthThrottleAttempt,
+  recordPasswordResetCompletionFailure,
   recordPasswordResetFailure,
   recordPasswordResetRequest,
 } from "@/server/services/auth-throttle-service";
@@ -35,7 +37,8 @@ const EXPIRY_MINUTES = Math.round(PASSWORD_RESET_TOKEN_TTL_MS / 60_000);
 
 function buildResetUrl(token: string): string {
   const { APP_URL } = getServerEnv();
-  const url = new URL("/login/reset-password", APP_URL);
+  const url = new URL("/login", APP_URL);
+  url.searchParams.set("mode", "reset");
   url.searchParams.set("token", token);
   return url.toString();
 }
@@ -201,6 +204,7 @@ export async function resetPassword(
         userId: true,
         expiresAt: true,
         usedAt: true,
+        user: { select: { email: true } },
       },
     });
 
@@ -209,8 +213,8 @@ export async function resetPassword(
       tokenRecord.usedAt !== null ||
       isPasswordResetTokenExpired(tokenRecord.expiresAt, now)
     ) {
-      await recordAuthThrottleAttempt(
-        "PASSWORD_RESET_IP",
+      await recordPasswordResetCompletionFailure(
+        tokenRecord?.user.email ?? null,
         clientIp,
         correlationId
       );
@@ -231,8 +235,8 @@ export async function resetPassword(
 
     if (!reset) {
       // Another request claimed the token, or it expired between the checks.
-      await recordAuthThrottleAttempt(
-        "PASSWORD_RESET_IP",
+      await recordPasswordResetCompletionFailure(
+        tokenRecord.user.email,
         clientIp,
         correlationId
       );
@@ -244,7 +248,13 @@ export async function resetPassword(
       );
     }
 
-    await clearPasswordResetIpThrottle(clientIp);
+    // The reset proves control of the inbox and replaces the password, so the
+    // new credential must not inherit old lockouts. The IP budget stays spent.
+    await Promise.all([
+      clearPasswordResetIpThrottle(clientIp),
+      clearPasswordResetEmailThrottle(tokenRecord.user.email),
+      clearLoginEmailThrottle(tokenRecord.user.email),
+    ]);
 
     await clearSessionCookies();
 

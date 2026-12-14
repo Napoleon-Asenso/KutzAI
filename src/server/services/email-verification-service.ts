@@ -4,18 +4,48 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { generateEmailVerificationCode } from "@/lib/auth/verification-code";
 import {
   EMAIL_VERIFICATION_CODE_TTL_MS,
+  getVerificationCodeExpiry,
   getVerificationResendCooldownRemainingMs,
   hasReachedVerificationAttemptLimit,
   isVerificationCodeExpired,
 } from "@/lib/auth/verification-policy";
 import { prisma } from "@/lib/db/prisma";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
-import { getEmailProvider } from "@/lib/providers/email";
+import { type EmailProvider, getEmailProvider } from "@/lib/providers/email";
 import { ActionResult, fail, ok } from "@/lib/validation/errors";
 
 interface VerificationTarget {
   userId: string;
   email: string;
+}
+
+function getSafeEmailErrorDetails(err: unknown): {
+  detail: string;
+  providerCode?: string;
+  responseCode?: number;
+} {
+  if (!(err instanceof Error)) {
+    return { detail: "unknown" };
+  }
+  const extra = err as Error & { code?: unknown; responseCode?: unknown };
+  return {
+    detail: err.name,
+    ...(typeof extra.code === "string" ? { providerCode: extra.code } : {}),
+    ...(typeof extra.responseCode === "number"
+      ? { responseCode: extra.responseCode }
+      : {}),
+  };
+}
+
+export interface PreparedVerificationCode {
+  code: string;
+  codeHash: string;
+  expiresAt: Date;
+}
+
+interface DeliverPreparedVerificationTarget extends VerificationTarget {
+  code: string;
+  codeHash: string;
 }
 
 const CODE_TTL_MINUTES = Math.round(
@@ -46,6 +76,16 @@ function buildVerificationEmail(code: string): {
   };
 }
 
+export async function prepareEmailVerificationCode(
+  now: Date = new Date()
+): Promise<PreparedVerificationCode> {
+  const code = generateEmailVerificationCode();
+  const codeHash = await hashPassword(code);
+  const expiresAt = getVerificationCodeExpiry(now);
+
+  return { code, codeHash, expiresAt };
+}
+
 async function clearUndeliveredCode(
   userId: string,
   codeHash: string,
@@ -65,9 +105,64 @@ async function clearUndeliveredCode(
   }
 }
 
+async function deliverStoredCode(
+  target: DeliverPreparedVerificationTarget,
+  correlationId: string,
+  emailProvider: EmailProvider = getEmailProvider()
+): Promise<ActionResult<{ sentAt: Date }>> {
+  try {
+    const email = buildVerificationEmail(target.code);
+    await emailProvider.send({
+      to: target.email,
+      subject: email.subject,
+      text: email.text,
+      html: email.html,
+    });
+  } catch (err) {
+    logEvent("error", "Verification email delivery failed", {
+      correlationId,
+      userId: target.userId,
+      errorCode: "EMAIL_DELIVERY_FAILED",
+      ...getSafeEmailErrorDetails(err),
+    });
+    await clearUndeliveredCode(target.userId, target.codeHash, correlationId);
+    return fail(
+      "EMAIL_DELIVERY_FAILED",
+      "We could not send the verification email.",
+      "Try again in a moment.",
+      correlationId
+    );
+  }
+
+  const sentAt = new Date();
+  try {
+    await prisma.emailVerification.updateMany({
+      where: { userId: target.userId, codeHash: target.codeHash },
+      data: { sentAt },
+    });
+  } catch (err) {
+    // The message is already delivered. Keep the code usable and just log the
+    // missing cooldown timestamp instead of telling the user to resend.
+    logEvent("error", "Could not record verification email delivery", {
+      correlationId,
+      userId: target.userId,
+      errorCode: "EMAIL_VERIFICATION_SENT_AT_FAILED",
+      detail: err instanceof Error ? err.name : "unknown",
+    });
+  }
+
+  logEvent("info", "Verification email sent", {
+    correlationId,
+    userId: target.userId,
+  });
+
+  return ok({ sentAt });
+}
+
 async function issueCodeAndSend(
   target: VerificationTarget,
-  correlationId: string
+  correlationId: string,
+  emailProvider?: EmailProvider
 ): Promise<ActionResult<{ sentAt: Date }>> {
   const user = await prisma.user.findUnique({
     where: { id: target.userId },
@@ -92,87 +187,59 @@ async function issueCodeAndSend(
     );
   }
 
-  const code = generateEmailVerificationCode();
-  const codeHash = await hashPassword(code);
-  const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_CODE_TTL_MS);
+  const now = new Date();
+  const prepared = await prepareEmailVerificationCode(now);
 
-  // One active verification per user. A resend replaces the previous code and
-  // resets the attempt counter.
-  await prisma.emailVerification.upsert({
-    where: { userId: target.userId },
-    create: {
-      userId: target.userId,
-      codeHash,
-      expiresAt,
-      attempts: 0,
-    },
-    update: {
-      codeHash,
-      expiresAt,
-      sentAt: null,
-      attempts: 0,
-    },
+  // Opportunistically clear expired verification rows, then store one active
+  // temporary verification row for this user. A resend replaces any previous
+  // code and resets the attempt counter.
+  await prisma.$transaction(async (tx) => {
+    await tx.emailVerification.deleteMany({
+      where: { expiresAt: { lte: now } },
+    });
+
+    await tx.emailVerification.upsert({
+      where: { userId: target.userId },
+      create: {
+        userId: target.userId,
+        codeHash: prepared.codeHash,
+        expiresAt: prepared.expiresAt,
+        attempts: 0,
+      },
+      update: {
+        codeHash: prepared.codeHash,
+        expiresAt: prepared.expiresAt,
+        sentAt: null,
+        attempts: 0,
+      },
+    });
   });
 
-  try {
-    const email = buildVerificationEmail(code);
-    await getEmailProvider().send({
-      to: target.email,
-      subject: email.subject,
-      text: email.text,
-      html: email.html,
-    });
-  } catch (err) {
-    logEvent("error", "Verification email delivery failed", {
-      correlationId,
+  return deliverStoredCode(
+    {
       userId: target.userId,
-      errorCode: "EMAIL_DELIVERY_FAILED",
-      detail: err instanceof Error ? err.name : "unknown",
-    });
-    await clearUndeliveredCode(target.userId, codeHash, correlationId);
-    return fail(
-      "EMAIL_DELIVERY_FAILED",
-      "We could not send the verification email.",
-      "Try again in a moment.",
-      correlationId
-    );
-  }
-
-  const sentAt = new Date();
-  try {
-    await prisma.emailVerification.updateMany({
-      where: { userId: target.userId, codeHash },
-      data: { sentAt },
-    });
-  } catch (err) {
-    // The message is already delivered. Keep the code usable and just log the
-    // missing cooldown timestamp instead of telling the user to resend.
-    logEvent("error", "Could not record verification email delivery", {
-      correlationId,
-      userId: target.userId,
-      errorCode: "EMAIL_VERIFICATION_SENT_AT_FAILED",
-      detail: err instanceof Error ? err.name : "unknown",
-    });
-  }
-
-  logEvent("info", "Verification email sent", {
+      email: target.email,
+      code: prepared.code,
+      codeHash: prepared.codeHash,
+    },
     correlationId,
-    userId: target.userId,
-  });
-
-  return ok({ sentAt });
+    emailProvider
+  );
 }
 
 /**
- * Queues the initial code after the signup response so account creation and
- * onboarding are never blocked by the mail provider.
+ * Queues delivery of a verification code already stored during signup so
+ * account creation and onboarding are never blocked by the mail provider.
  */
-export function queueInitialVerificationEmail(target: VerificationTarget): void {
+export function queueInitialVerificationEmail(
+  target: DeliverPreparedVerificationTarget,
+  emailProvider?: EmailProvider
+): void {
   try {
     after(async () => {
       const correlationId = createCorrelationId();
       try {
-        await issueCodeAndSend(target, correlationId);
+        await deliverStoredCode(target, correlationId, emailProvider);
       } catch (err) {
         logEvent("error", "Initial verification email failed", {
           correlationId,
@@ -194,7 +261,8 @@ export function queueInitialVerificationEmail(target: VerificationTarget): void 
 }
 
 export async function resendVerificationEmail(
-  userId: string
+  userId: string,
+  emailProvider?: EmailProvider
 ): Promise<ActionResult<{ sentAt: string }>> {
   const correlationId = createCorrelationId();
 
@@ -245,7 +313,8 @@ export async function resendVerificationEmail(
 
     const result = await issueCodeAndSend(
       { userId: user.id, email: user.email },
-      correlationId
+      correlationId,
+      emailProvider
     );
 
     if (!result.ok) {
@@ -314,9 +383,14 @@ export async function verifyEmailCode(
       );
     }
 
-    if (isVerificationCodeExpired(verification.expiresAt)) {
-      // Expired codes are unusable, so remove the temporary row immediately.
-      await prisma.emailVerification.deleteMany({ where: { userId } });
+    const now = new Date();
+    if (isVerificationCodeExpired(verification.expiresAt, now)) {
+      // Expired codes are unusable, so remove expired temporary rows immediately.
+      await prisma.emailVerification.deleteMany({
+        where: {
+          OR: [{ userId }, { expiresAt: { lte: now } }],
+        },
+      });
       return fail(
         "EMAIL_VERIFICATION_CODE_EXPIRED",
         "That verification code has expired.",
@@ -372,10 +446,10 @@ export async function verifyEmailCode(
         return false;
       }
 
-      // Delete the temporary code, expiry, cooldown, and attempt data in the
-      // same transaction that marks the address verified.
+      // Delete the temporary verification details in the same transaction
+      // that marks the address verified.
       await tx.emailVerification.deleteMany({
-        where: { userId, codeHash: verification.codeHash },
+        where: { userId },
       });
 
       return true;
