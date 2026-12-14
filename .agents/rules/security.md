@@ -24,6 +24,7 @@ Every rule below passes one test: if the agent breaks it and the feature still r
 - Never add password login, SSO, or another identity provider without approval.
 - Use HTTP-only, secure, same-site session cookies.
 - Make sessions expire and be revocable. Make magic links short-lived and single use.
+- Login, CSRF, logout, session, and password-reset hardening follows `login-laws.md`.
 - Require CSRF protection on cookie-authenticated mutations.
 - Rate limit signup, login, project creation, prompt refinement, renders, downloads, and checkout. Use stricter limits for Free.
 - Require an age attestation at signup. Store the attestation timestamp and user ID.
