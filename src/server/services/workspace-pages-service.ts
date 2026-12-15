@@ -175,6 +175,7 @@ export async function getAssetsPageData() {
       mimeType: true,
       sizeBytes: true,
       durationMs: true,
+      storageProvider: true,
       createdAt: true,
     },
   });

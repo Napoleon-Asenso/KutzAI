@@ -1,8 +1,8 @@
 import "server-only";
+import { MediaKind, WorkspaceRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspaceRole, WorkspaceAuthError } from "@/lib/authz/workspace";
-import { WorkspaceRole } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { uploadToCloudflare } from "@/lib/uploads/cloudflare";
 import { AUTH_NEXT_ACTION, apiError } from "@/lib/api/responses";
@@ -10,6 +10,7 @@ import { getServerEnv } from "@/lib/config/env";
 import { CSRF_HEADER_NAME } from "@/lib/security/csrf-token";
 import { validateCsrfTokenValue } from "@/lib/security/csrf";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
+import { registerUploadedMedia } from "@/server/services/upload-asset-service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -93,7 +94,26 @@ export async function POST(req: Request) {
       );
     }
 
-    const { projectId } = parsed.data;
+    const { mimeType, fileSize, projectId } = parsed.data;
+
+    // Resolve the project inside the caller's workspace before transferring
+    // anything so a bad project id cannot orphan an uploaded file.
+    const project = projectId
+      ? await prisma.project.findFirst({
+          where: { id: projectId, workspaceId: session.workspaceId },
+          select: { id: true, title: true, status: true },
+        })
+      : null;
+
+    if (projectId && !project) {
+      return apiError(
+        404,
+        "PROJECT_NOT_FOUND",
+        "That project does not exist in this workspace.",
+        "Reload the page and pick a project you can access.",
+        correlationId
+      );
+    }
 
     const streamUid = await uploadToCloudflare({
       file,
@@ -101,36 +121,64 @@ export async function POST(req: Request) {
       accountId,
     });
 
-    // Record the external source reference on the project. We store the
-    // Cloudflare Stream URL in sourceUrl and mark sourcePlatform as "cloudflare".
-    // No MediaAsset row is created for raw storage — the file lives on Cloudflare.
-    const project = projectId
-      ? await prisma.project.update({
-          where: { id: projectId, workspaceId: session.workspaceId },
-          data: {
-            sourceUrl: `https://videodelivery.net/${streamUid}`,
-            sourcePlatform: "cloudflare",
-          },
-          select: { id: true, title: true, status: true },
-        })
-      : null;
+    const sourceUrl = `https://videodelivery.net/${streamUid}`;
+
+    const registered = await registerUploadedMedia(
+      {
+        workspaceId: session.workspaceId,
+        projectId: project?.id,
+        kind: MediaKind.SOURCE_AUDIO,
+        storageProvider: "cloudflare",
+        storageKey: `cloudflare:${streamUid}`,
+        mimeType,
+        sizeBytes: fileSize,
+      },
+      correlationId
+    );
+
+    if (!registered.ok) {
+      if (registered.code === "UPLOAD_ALREADY_LINKED") {
+        return apiError(
+          409,
+          "UPLOAD_ALREADY_LINKED",
+          "This audio file is already linked to an account.",
+          "Upload the file again to create a new copy.",
+          correlationId
+        );
+      }
+
+      return apiError(
+        500,
+        "CLOUDFLARE_UPLOAD_FAILED",
+        "Could not save the uploaded audio.",
+        "Retry the upload.",
+        correlationId
+      );
+    }
+
+    if (project) {
+      await prisma.project.update({
+        where: { id: project.id },
+        data: { sourceUrl, sourcePlatform: "cloudflare" },
+      });
+    }
 
     logEvent("info", "Cloudflare upload registered", {
       correlationId,
       workspaceId: session.workspaceId,
       userId: session.userId,
       action: "uploads.cloudflare",
+      assetId: registered.asset.id,
       streamUid,
-      fileName: file.name,
-      fileSize: file.size,
       projectId: project?.id,
     });
 
     return NextResponse.json({
       ok: true,
       data: {
+        asset: registered.asset,
         streamUid,
-        sourceUrl: `https://videodelivery.net/${streamUid}`,
+        sourceUrl,
         project,
       },
     });

@@ -249,6 +249,7 @@ export function AssetDropzone({
         body: JSON.stringify({
           videoId,
           fileName: file.name,
+          mimeType,
           fileSize: file.size,
         }),
       }
@@ -262,15 +263,16 @@ export function AssetDropzone({
     }
 
     const registerData = await registerResponse.json();
+    const saved = registerData.data.asset;
     const asset: UploadedAsset = {
-      id: videoId,
-      kind: "SOURCE_VIDEO",
-      status: "PENDING",
-      mimeType,
-      sizeBytes: String(file.size),
+      id: saved.id,
+      kind: saved.kind,
+      status: saved.status,
+      mimeType: saved.mimeType,
+      sizeBytes: saved.sizeBytes,
       sourceUrl: registerData.data.sourceUrl,
       sourcePlatform: "youtube",
-      createdAt: new Date().toISOString(),
+      createdAt: saved.createdAt,
     };
 
     setUploadProgress((prev) => ({ ...prev, [fileId]: 100 }));
@@ -319,17 +321,17 @@ export function AssetDropzone({
     setUploadProgress((prev) => ({ ...prev, [fileId]: 90 }));
 
     const data = await response.json();
-    const { streamUid, sourceUrl } = data.data;
+    const saved = data.data.asset;
 
     const asset: UploadedAsset = {
-      id: streamUid,
-      kind: "SOURCE_AUDIO",
-      status: "PENDING",
-      mimeType,
-      sizeBytes: String(file.size),
-      sourceUrl,
+      id: saved.id,
+      kind: saved.kind,
+      status: saved.status,
+      mimeType: saved.mimeType,
+      sizeBytes: saved.sizeBytes,
+      sourceUrl: data.data.sourceUrl,
       sourcePlatform: "cloudflare",
-      createdAt: new Date().toISOString(),
+      createdAt: saved.createdAt,
     };
 
     setUploadProgress((prev) => ({ ...prev, [fileId]: 100 }));

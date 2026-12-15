@@ -86,7 +86,7 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
               <Badge variant="neutral">{asset.kind}</Badge>
               <p className={styles.quotaValue}>{asset.mimeType}</p>
               <p className={styles.dropDesc}>
-                Status: {asset.status}
+                Status: {asset.status} · {asset.storageProvider}
                 {asset.sizeBytes ? ` · ${formatBytes(asset.sizeBytes)}` : ""}
               </p>
             </Card>
