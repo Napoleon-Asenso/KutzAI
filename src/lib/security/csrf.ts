@@ -5,7 +5,7 @@ import { getServerEnv } from "@/lib/config/env";
 import {
   CSRF_COOKIE_NAME,
   CSRF_FIELD_NAME,
-  CSRF_HEADER_NAME,
+  CSRF_PAGE_HEADER_NAME,
   createCsrfToken,
   getCsrfCookieOptions,
   verifyCsrfToken,
@@ -27,7 +27,7 @@ async function getCookieToken(): Promise<string | null> {
 
 export async function getCsrfTokenForPage(): Promise<string> {
   const headerStore = await headers();
-  const token = headerStore.get(CSRF_HEADER_NAME);
+  const token = headerStore.get(CSRF_PAGE_HEADER_NAME);
   if (token) {
     return token;
   }

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  CSRF_HEADER_NAME,
+  CSRF_PAGE_HEADER_NAME,
   createCsrfToken,
   getCsrfCookieOptions,
   isCredentialEntryPath,
@@ -57,6 +59,15 @@ describe("CSRF token", () => {
     assert.equal(options.secure, true);
     assert.equal(options.sameSite, "lax");
     assert.equal(options.path, "/");
+  });
+
+  it("keeps the page token header separate from the mutation header", () => {
+    // Middleware sets the page header on every request. If it were the same
+    // name a route handler reads, the double-submit check would compare the
+    // cookie with itself and always pass.
+    assert.notEqual(CSRF_PAGE_HEADER_NAME, CSRF_HEADER_NAME);
+    assert.equal(CSRF_HEADER_NAME, "x-fluxai-csrf");
+    assert.equal(CSRF_PAGE_HEADER_NAME, "x-fluxai-csrf-page");
   });
 
   it("rotates the CSRF token on every credential entry page", () => {

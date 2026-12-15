@@ -1,5 +1,12 @@
 export const CSRF_COOKIE_NAME = "fluxai_csrf";
 export const CSRF_HEADER_NAME = "x-fluxai-csrf";
+/**
+ * Middleware injects this request header so server components can read the
+ * token on the very request that issues it. It must never be the same name
+ * the browser sends for mutations, or the double-submit check would compare
+ * the cookie with itself.
+ */
+export const CSRF_PAGE_HEADER_NAME = "x-fluxai-csrf-page";
 export const CSRF_FIELD_NAME = "csrfToken";
 export const CSRF_TOKEN_TTL_SECONDS = 12 * 60 * 60;
 

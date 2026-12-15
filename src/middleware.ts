@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getServerEnv } from "@/lib/config/env";
 import {
   CSRF_COOKIE_NAME,
-  CSRF_HEADER_NAME,
+  CSRF_PAGE_HEADER_NAME,
   createCsrfToken,
   getCsrfCookieOptions,
   shouldRotateCsrfTokenBeforeLogin,
@@ -33,7 +33,10 @@ export async function middleware(request: NextRequest) {
       : await createCsrfToken(env.AUTH_SECRET);
 
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set(CSRF_HEADER_NAME, token);
+  // A distinct header keeps the page token separate from the client-sent
+  // mutation header. Overwriting the mutation header would make every
+  // double-submit check compare the cookie with itself and always pass.
+  requestHeaders.set(CSRF_PAGE_HEADER_NAME, token);
 
   const response = NextResponse.next({
     request: { headers: requestHeaders },
