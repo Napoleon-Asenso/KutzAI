@@ -95,7 +95,7 @@
 .emptyChart {
   min-height: calc(var(--semantics-spacing-76) * 3);
   border-radius: var(--semantics-shape-corner-medium);
-  border: var(--semantics-spacing-1) dashed var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) dashed var(--stroke-subtle);
   background-color: var(--theme-color-surface-container-low);
   display: flex;
   flex-direction: column;

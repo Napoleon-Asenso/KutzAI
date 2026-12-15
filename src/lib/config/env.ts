@@ -14,6 +14,11 @@ const serverEnvSchema = z.object({
   EMAIL_PROVIDER: z.string().optional().default(""),
   EMAIL_API_KEY: z.string().optional().default(""),
   EMAIL_FROM: z.string().optional().default(""),
+  YOUTUBE_CLIENT_ID: z.string().optional().default(""),
+  YOUTUBE_CLIENT_SECRET: z.string().optional().default(""),
+  YOUTUBE_REFRESH_TOKEN: z.string().optional().default(""),
+  CLOUDFLARE_API_TOKEN: z.string().optional().default(""),
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional().default(""),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

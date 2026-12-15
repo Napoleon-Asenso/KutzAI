@@ -46,7 +46,7 @@
   overflow-wrap: anywhere;
   color: var(--theme-color-on-surface-variant);
   background-color: var(--theme-color-surface-container-low);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
   transition:
     background-color 1s ease,
     border-color 1s ease,
@@ -102,7 +102,7 @@
   padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
   border-radius: var(--semantics-shape-corner-medium);
   background-color: var(--theme-color-surface-container-low);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
 }
 
 .fieldLabel {
@@ -131,7 +131,7 @@
   padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
   border-radius: var(--semantics-shape-corner-medium);
   background-color: var(--theme-color-surface-container-low);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
 }
 
 .memberMeta {

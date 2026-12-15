@@ -61,7 +61,7 @@
   gap: var(--semantics-spacing-12);
   padding-top: var(--semantics-spacing-16);
   border-top: var(--semantics-spacing-1) solid
-    var(--theme-color-outline-variant);
+    var(--stroke-subtle);
 }
 
 .resendText {

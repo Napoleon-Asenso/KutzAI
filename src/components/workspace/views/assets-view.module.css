@@ -52,7 +52,7 @@
 }
 
 .dropzone {
-  border: var(--semantics-spacing-1) dashed var(--theme-color-outline);
+  border: var(--semantics-spacing-1) dashed var(--stroke-subtle);
   border-radius: var(--semantics-shape-corner-large);
   background-color: var(--theme-color-surface-container-low);
   padding: var(--semantics-spacing-36) var(--semantics-spacing-24);
@@ -62,6 +62,37 @@
   justify-content: center;
   text-align: center;
   gap: var(--semantics-spacing-12);
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.dropzone:focus-visible {
+  outline: var(--semantics-border-width-2) solid var(--theme-color-outline-focus);
+  outline-offset: var(--semantics-spacing-2);
+}
+
+.dropzone[data-dragover="true"] {
+  border-style: solid;
+  border-color: var(--theme-color-primary);
+  background-color: color-mix(in srgb, var(--theme-color-primary) 8%, transparent);
+}
+
+.uploadingBar {
+  width: 100%;
+  height: var(--semantics-spacing-8);
+  background-color: var(--theme-color-surface-container-high);
+  border-radius: var(--semantics-shape-corner-full);
+  overflow: hidden;
+  margin-top: var(--semantics-spacing-8);
+}
+
+.uploadingFill {
+  height: 100%;
+  background-color: var(--theme-color-primary);
+  border-radius: var(--semantics-shape-corner-full);
+  transition: width 0.2s ease;
 }
 
 .dropIcon {

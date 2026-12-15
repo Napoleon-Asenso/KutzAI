@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
 import {
   FileTextIcon,
   FolderOpenIcon,
@@ -31,7 +30,7 @@ export function DashboardView({ data }: DashboardViewProps) {
       </div>
 
       {data.projects.length === 0 ? (
-        <Card className={styles.emptyCard}>
+        <div className={styles.emptyCard}>
           <Badge variant="primary">Workspace ready</Badge>
           <h2 className={styles.emptyTitle}>No projects yet</h2>
           <p className={styles.emptyText}>
@@ -75,8 +74,45 @@ export function DashboardView({ data }: DashboardViewProps) {
               </p>
             </div>
           </div>
-        </Card>
-      ) : null}
+        </div>
+      ) : (
+        <section
+          className={styles.projectSection}
+          aria-labelledby="dashboard-projects-heading"
+        >
+          <div className={styles.sectionHeader}>
+            <h2
+              id="dashboard-projects-heading"
+              className={styles.sectionTitle}
+            >
+              Projects
+            </h2>
+            <Badge variant="neutral">{data.projects.length} shown</Badge>
+          </div>
+          <ul className={styles.projectList}>
+            {data.projects.map((project) => (
+              <li
+                key={project.id}
+                id={`project-${project.id}`}
+                className={styles.projectCard}
+              >
+                <div className={styles.projectHead}>
+                  <h3 className={styles.projectTitle}>{project.title}</h3>
+                  <Badge variant="neutral">{project.sourceType}</Badge>
+                </div>
+                <p className={styles.projectMeta}>
+                  {project.status} · Added{" "}
+                  {new Date(project.createdAt).toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

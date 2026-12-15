@@ -17,5 +17,5 @@
 .divider::after {
   content: "";
   flex: 1;
-  border-top: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border-top: var(--semantics-spacing-1) solid var(--stroke-subtle);
 }

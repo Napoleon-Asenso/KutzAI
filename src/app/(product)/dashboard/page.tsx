@@ -125,8 +125,9 @@ export default async function DashboardPage({
       workspaceName={data.workspace.name}
       planName={data.plan.name}
       availableCredits={data.credits.availableBalance}
-      userName={data.user.name}
-      userEmail={data.user.email}
+      userName={session.name}
+      userEmail={session.email}
+      userImage={session.image}
       emailVerified={session.emailVerified !== null}
       csrfToken={csrfToken}
       activeView={view}

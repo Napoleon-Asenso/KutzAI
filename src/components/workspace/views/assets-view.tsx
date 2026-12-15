@@ -1,8 +1,7 @@
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { UploadCloudIcon } from "@/components/ui/Icons";
 import type { AssetsPageData } from "@/server/services/workspace-pages-service";
+import { AssetDropzone } from "./AssetDropzone";
 import styles from "./assets-view.module.css";
 
 interface AssetsViewProps {
@@ -20,6 +19,7 @@ function formatBytes(bytesStr: string): string {
 
 export function AssetsView({ data }: AssetsViewProps) {
   const maxUploadLabel = formatBytes(data.plan.maxUploadBytes);
+  const maxUploadBytes = Number(data.plan.maxUploadBytes);
 
   return (
     <>
@@ -27,9 +27,9 @@ export function AssetsView({ data }: AssetsViewProps) {
         <div>
           <h1 className={styles.title}>Assets</h1>
           <p className={styles.subtitle}>
-            Private object storage for uploaded media, rendered 9:16 clips,
-            thumbnails, and <code>.docx</code> deliverables. Raw source media is
-            purged within 24 hours; derived assets follow your{" "}
+            Videos are stored privately on the fluxAi YouTube channel. Audio is
+            stored privately on Cloudflare. Rendered 9:16 clips, thumbnails,
+            and <code>.docx</code> deliverables follow your{" "}
             {data.plan.retentionDays}-day retention window.
           </p>
         </div>
@@ -40,25 +40,14 @@ export function AssetsView({ data }: AssetsViewProps) {
             Up to {maxUploadLabel} / file ·{" "}
             {data.plan.maxSourceMinutesPerProject} min max
           </span>
-          <Button type="button" variant="primary" size="md" disabled>
-            Presigned Upload (Phase 2)
-          </Button>
         </div>
       </div>
 
       <div className={styles.uploadRow}>
-        <div className={styles.dropzone}>
-          <div className={styles.dropIcon}>
-            <UploadCloudIcon />
-          </div>
-          <h2 className={styles.dropTitle}>Drag & Drop Files Here</h2>
-          <p className={styles.dropDesc}>
-            Supports MP4, MOV, WebM video; MP3, WAV, M4A, AAC audio; and
-            text-layer PDF, DOCX, TXT, MD documents up to {maxUploadLabel} per
-            file on {data.plan.name}.
-          </p>
-          <Badge variant="success">Private S3 presigned ingest</Badge>
-        </div>
+        <AssetDropzone
+          maxUploadBytes={maxUploadBytes}
+          planName={data.plan.name}
+        />
 
         <Card>
           <h2 className={styles.filtersTitle}>Filters & View</h2>
@@ -67,7 +56,6 @@ export function AssetsView({ data }: AssetsViewProps) {
             <Badge variant="primary">All</Badge>
             <Badge variant="neutral">Video</Badge>
             <Badge variant="neutral">Audio</Badge>
-            <Badge variant="neutral">Documents</Badge>
           </div>
           <span className={styles.filterLabel}>RETENTION</span>
           <p className={styles.dropDesc}>

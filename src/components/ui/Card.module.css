@@ -3,7 +3,7 @@
   padding: var(--semantics-spacing-24);
   background-color: var(--theme-color-surface-container);
   color: var(--theme-color-on-surface);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
 }
 
 .elevated {

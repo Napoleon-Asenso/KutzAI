@@ -65,7 +65,7 @@
   padding: var(--semantics-spacing-12);
   border-radius: var(--semantics-shape-corner-medium);
   background-color: var(--theme-color-surface-container-low);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
   display: flex;
   flex-direction: column;
   gap: var(--semantics-spacing-4);
@@ -84,7 +84,7 @@
   max-width: calc(var(--semantics-spacing-76) * 3 + var(--semantics-spacing-32));
   aspect-ratio: 9 / 16;
   border-radius: var(--semantics-shape-corner-large);
-  border: var(--semantics-spacing-1) dashed var(--theme-color-outline);
+  border: var(--semantics-spacing-1) dashed var(--stroke-subtle);
   background-color: var(--theme-color-surface-container-lowest);
   display: flex;
   flex-direction: column;
@@ -100,7 +100,7 @@
   padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
   border-radius: var(--semantics-shape-corner-medium);
   background-color: var(--theme-color-surface-container-low);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -125,7 +125,7 @@
   min-height: calc(var(--semantics-spacing-76) + var(--semantics-spacing-24));
   padding: var(--semantics-spacing-12);
   border-radius: var(--semantics-shape-corner-medium);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
   background-color: var(--theme-color-surface-container-low);
   color: var(--theme-color-on-surface);
   resize: vertical;

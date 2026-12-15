@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import {
   CreditTransactionKind,
+  NotificationType,
   PlanTier,
   SignupRequestStatus,
   UsagePeriodStatus,
@@ -203,7 +204,7 @@ export async function createSignupAccount(
 
     const freePlan = await prisma.plan.findUnique({
       where: { tier: PlanTier.FREE },
-      select: { tier: true, monthlyCredits: true },
+      select: { tier: true, name: true, monthlyCredits: true },
     });
 
     if (!freePlan) {
@@ -310,6 +311,17 @@ export async function createSignupAccount(
             targetType: "Workspace",
             targetId: workspace.id,
             metadata: { planTier: freePlan.tier },
+          },
+        });
+
+        await tx.notification.create({
+          data: {
+            workspaceId: workspace.id,
+            userId: user.id,
+            type: NotificationType.WELCOME,
+            title: "Your fluxAi workspace is ready",
+            body: `${freePlan.name} plan with ${freePlan.monthlyCredits} credits available.`,
+            href: "/dashboard",
           },
         });
 

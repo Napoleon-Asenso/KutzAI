@@ -1,20 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmailVerificationCard } from "@/components/auth/EmailVerificationCard";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import {
-  BellIcon,
-  FluxLogo,
-  LogOutIcon,
-  SearchIcon,
-} from "@/components/ui/Icons";
-import {
-  WORKSPACE_VIEW_META,
-  type WorkspaceView,
-} from "@/lib/workspace/views";
+import { FluxLogo, LogOutIcon } from "@/components/ui/Icons";
+import { type WorkspaceView } from "@/lib/workspace/views";
 import { logoutAction } from "@/server/actions/auth";
 import { DashboardNav } from "./DashboardNav";
+import { NotificationBell } from "./NotificationBell";
+import { TopbarAvatarMenu } from "./TopbarAvatarMenu";
+import { TopbarSearch } from "./TopbarSearch";
 import styles from "./DashboardShell.module.css";
 
 interface DashboardShellProps {
@@ -23,6 +17,7 @@ interface DashboardShellProps {
   availableCredits: number;
   userName: string | null;
   userEmail: string;
+  userImage: string | null;
   emailVerified: boolean;
   csrfToken: string;
   activeView: WorkspaceView;
@@ -38,19 +33,66 @@ function getInitials(name: string | null, email: string): string {
   return source.slice(0, 2).toUpperCase();
 }
 
+/**
+ * Only http(s) images can reach the avatar. A stored image field is provider
+ * supplied, so reject anything that is not a plain web URL before it is used
+ * as a CSS background.
+ */
+function getSafeImageUrl(image: string | null): string | null {
+  if (!image) {
+    return null;
+  }
+
+  try {
+    const parsed = new URL(image);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+interface UserAvatarProps {
+  image: string | null;
+  label: string;
+  initials: string;
+}
+
+function UserAvatar({ image, label, initials }: UserAvatarProps) {
+  const imageUrl = getSafeImageUrl(image);
+
+  return (
+    <span
+      className={imageUrl ? `${styles.avatar} ${styles.avatarPhoto}` : styles.avatar}
+      role="img"
+      aria-label={label}
+      title={label}
+      style={
+        imageUrl
+          ? { backgroundImage: `url(${JSON.stringify(imageUrl)})` }
+          : undefined
+      }
+    >
+      {imageUrl ? null : initials}
+    </span>
+  );
+}
+
 export function DashboardShell({
   workspaceName,
   planName,
   availableCredits,
   userName,
   userEmail,
+  userImage,
   emailVerified,
   csrfToken,
   activeView,
   children,
 }: DashboardShellProps) {
   const initials = getInitials(userName, userEmail);
-  const pageTitle = WORKSPACE_VIEW_META[activeView].title;
+  const displayName = userName ?? userEmail;
 
   return (
     <div className={styles.layout}>
@@ -65,56 +107,39 @@ export function DashboardShell({
         </div>
 
         <div className={styles.sidebarFooter}>
-          <div className={styles.workspaceMeta}>
-            <span className={styles.workspaceName}>{workspaceName}</span>
-            <span className={styles.workspaceRole}>{planName} plan</span>
+          <div className={styles.userRow}>
+            <UserAvatar
+              image={userImage}
+              label={`Signed in as ${displayName}. ${workspaceName}, ${planName} plan`}
+              initials={initials}
+            />
+            <form action={logoutAction} className={styles.signOutForm}>
+              <input type="hidden" name="csrfToken" value={csrfToken} />
+              <Button type="submit" variant="ghost" size="sm" fullWidth>
+                <LogOutIcon />
+                <span>Sign out</span>
+              </Button>
+            </form>
           </div>
-          <form action={logoutAction}>
-            <input type="hidden" name="csrfToken" value={csrfToken} />
-            <Button type="submit" variant="ghost" size="sm" fullWidth>
-              <LogOutIcon />
-              <span>Sign out</span>
-            </Button>
-          </form>
         </div>
       </aside>
 
       <div className={styles.contentWrap}>
         <header className={styles.topbar}>
           <div className={styles.topbarLeft}>
-            <p className={styles.topbarTitle}>{pageTitle}</p>
-            <div className={styles.searchWrap}>
-              <SearchIcon />
-              <label htmlFor="dashboard-search" className="skip-link">
-                Search projects
-              </label>
-              <input
-                id="dashboard-search"
-                type="search"
-                placeholder="Search projects by title, URL, or author..."
-                className={styles.searchInput}
-                disabled
-                aria-label="Search projects (available once projects exist)"
-              />
-            </div>
+            <TopbarSearch />
           </div>
 
           <div className={styles.topbarRight}>
-            <Badge variant="primary">{availableCredits} credits</Badge>
-            <span
-              className={styles.iconBtn}
-              aria-label="Notifications"
-              title="No notifications"
-            >
-              <BellIcon />
-            </span>
-            <span
-              className={styles.avatar}
-              title={userName ?? userEmail}
-              aria-label={`Signed in as ${userName ?? userEmail}`}
-            >
-              {initials}
-            </span>
+            <NotificationBell csrfToken={csrfToken} />
+            <div className={styles.userCluster}>
+              <TopbarAvatarMenu
+                imageUrl={getSafeImageUrl(userImage)}
+                initials={initials}
+                displayName={displayName}
+                availableCredits={availableCredits}
+              />
+            </div>
           </div>
         </header>
 

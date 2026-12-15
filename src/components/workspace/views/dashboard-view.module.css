@@ -27,6 +27,11 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--semantics-spacing-16);
+  padding: var(--semantics-spacing-24);
+  border-radius: var(--semantics-shape-corner-large);
+  background-color: var(--theme-color-surface-container-low);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  color: var(--theme-color-on-surface);
 }
 
 .emptyTitle {
@@ -81,6 +86,87 @@
   margin: 0;
   font-size: var(--semantics-typography-body-small-font-size);
   line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.projectSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-16);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-12);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--semantics-typography-title-large-font-size);
+  line-height: var(--semantics-typography-title-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.projectList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      calc(
+        var(--semantics-spacing-76) * 3 + var(--semantics-spacing-52)
+      ),
+      1fr
+    )
+  );
+  gap: var(--semantics-spacing-12);
+}
+
+.projectCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-8);
+  min-width: 0;
+  padding: var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-large);
+  background-color: var(--theme-color-surface-container-low);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  scroll-margin-top: var(--semantics-spacing-24);
+}
+
+/* A search result deep-links to its card, so the target needs to be obvious. */
+.projectCard:target {
+  border-color: var(--theme-color-primary);
+  box-shadow: 0 0 0 var(--semantics-spacing-2)
+    var(--theme-color-primary-container);
+}
+
+.projectHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-8);
+  min-width: 0;
+}
+
+.projectTitle {
+  margin: 0;
+  font-size: var(--semantics-typography-title-small-font-size);
+  line-height: var(--semantics-typography-title-small-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  overflow-wrap: anywhere;
+}
+
+.projectMeta {
+  margin: 0;
+  font-size: var(--semantics-typography-label-small-font-size);
+  line-height: var(--semantics-typography-label-small-line-height);
   color: var(--theme-color-on-surface-variant);
   overflow-wrap: anywhere;
 }

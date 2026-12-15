@@ -46,6 +46,7 @@ export interface SessionContext {
   userId: string;
   email: string;
   name: string | null;
+  image: string | null;
   emailVerified: Date | null;
   onboardingCompletedAt: Date | null;
   workspaceId: string;
@@ -171,6 +172,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
           id: true,
           email: true,
           name: true,
+          image: true,
           emailVerified: true,
           onboardingCompletedAt: true,
           memberships: {
@@ -241,6 +243,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     userId: session.user.id,
     email: session.user.email,
     name: session.user.name,
+    image: session.user.image,
     emailVerified: session.user.emailVerified,
     onboardingCompletedAt: session.user.onboardingCompletedAt,
     workspaceId: selected.workspace.id,

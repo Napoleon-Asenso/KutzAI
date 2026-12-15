@@ -1,0 +1,138 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.trigger {
+  display: inline-flex;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--semantics-shape-corner-full);
+  cursor: pointer;
+}
+
+.trigger:focus-visible {
+  outline: var(--semantics-border-width-2) solid var(--theme-color-outline-focus);
+  outline-offset: var(--semantics-spacing-2);
+}
+
+.avatarWrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--semantics-spacing-40);
+  height: var(--semantics-spacing-40);
+  flex-shrink: 0;
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-primary-container);
+  color: var(--theme-color-on-primary-container);
+  font-size: var(--semantics-typography-label-large-font-size);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  box-sizing: border-box;
+}
+
+.avatarPhoto {
+  background-color: var(--theme-color-surface-container-high);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.avatarOnline {
+  border: var(--semantics-border-width-2) solid var(--theme-color-success);
+  box-shadow: 0 0 0 var(--semantics-border-width-2) var(--theme-color-surface);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--semantics-spacing-8));
+  right: 0;
+  z-index: 20;
+  width: min(18rem, calc(100vw - var(--semantics-spacing-32)));
+  padding: var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-large);
+  background-color: var(--theme-color-surface-container-lowest);
+  border: var(--semantics-border-width-1) solid var(--theme-color-outline-variant);
+  display: grid;
+  gap: var(--semantics-spacing-16);
+}
+
+.panelHeader {
+  display: grid;
+  gap: var(--semantics-spacing-4);
+  min-width: 0;
+}
+
+.panelName {
+  margin: 0;
+  font-size: var(--semantics-typography-body-large-font-size);
+  line-height: var(--semantics-typography-body-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  color: var(--theme-color-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.panelSub {
+  margin: 0;
+  font-size: var(--semantics-typography-label-medium-font-size);
+  line-height: var(--semantics-typography-label-medium-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.creditBlock {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--semantics-spacing-12);
+  padding: var(--semantics-spacing-12);
+  border-radius: var(--semantics-shape-corner-medium);
+  background-color: var(--theme-color-surface-container);
+}
+
+.creditLabel {
+  font-size: var(--semantics-typography-label-medium-font-size);
+  line-height: var(--semantics-typography-label-medium-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.creditValue {
+  font-size: var(--semantics-typography-title-medium-font-size);
+  line-height: var(--semantics-typography-title-medium-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  color: var(--theme-color-on-surface);
+}
+
+.links {
+  display: grid;
+  gap: var(--semantics-spacing-4);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: var(--semantics-spacing-40);
+  padding: var(--semantics-spacing-8) var(--semantics-spacing-12);
+  border-radius: var(--semantics-shape-corner-medium);
+  color: var(--theme-color-on-surface);
+  font-size: var(--semantics-typography-body-medium-font-size);
+  line-height: var(--semantics-typography-body-medium-line-height);
+  text-decoration: none;
+}
+
+.link:hover {
+  background-color: var(--theme-color-surface-container);
+}
+
+.link:focus-visible {
+  outline: var(--semantics-border-width-2) solid var(--theme-color-outline-focus);
+  outline-offset: var(--semantics-spacing-2);
+}

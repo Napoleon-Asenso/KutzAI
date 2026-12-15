@@ -75,7 +75,7 @@
   padding: var(--semantics-spacing-8);
   border-radius: var(--semantics-shape-corner-small);
   background-color: var(--theme-color-surface-container-low);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
   font-size: var(--semantics-typography-label-small-font-size);
   color: var(--theme-color-on-surface-variant);
 }
@@ -124,7 +124,7 @@
   padding: var(--semantics-spacing-12);
   border-radius: var(--semantics-shape-corner-medium);
   background-color: var(--theme-color-surface-container-low);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
   display: flex;
   flex-direction: column;
   gap: var(--semantics-spacing-4);

@@ -27,7 +27,7 @@
   min-height: var(--semantics-spacing-48);
   padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
   border-radius: var(--semantics-shape-corner-medium);
-  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
   background-color: var(--theme-color-surface-container);
   color: var(--theme-color-on-surface);
   font-size: var(--semantics-typography-body-large-font-size);

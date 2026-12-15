@@ -1,0 +1,137 @@
+.root {
+  position: relative;
+  flex: 1;
+  max-width: calc(
+    var(--semantics-layout-adaptive-primary-pane-min-width) +
+      var(--semantics-spacing-76)
+  );
+  min-width: 0;
+}
+
+.searchWrap {
+  display: flex;
+  align-items: center;
+  gap: var(--semantics-spacing-12);
+  width: 100%;
+  min-height: var(--semantics-spacing-48);
+  padding: var(--semantics-spacing-8) var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-surface-container);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
+  color: var(--theme-color-on-surface-variant);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.searchWrap:hover {
+  border-color: var(--theme-color-outline);
+  background-color: var(--theme-color-surface-container-high);
+}
+
+.searchWrap:focus-within {
+  background-color: var(--theme-color-surface-container-high);
+  border-color: var(--theme-color-primary);
+  box-shadow: 0 0 0 var(--semantics-spacing-2)
+    var(--theme-color-primary-container);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--theme-color-on-surface);
+  font-size: var(--semantics-typography-body-medium-font-size);
+}
+
+.input::placeholder {
+  color: color-mix(
+    in srgb,
+    var(--theme-color-on-surface-variant) 60%,
+    transparent
+  );
+  font-size: var(--semantics-typography-label-medium-font-size);
+  line-height: var(--semantics-typography-label-medium-line-height);
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--semantics-spacing-8));
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: var(--semantics-spacing-8);
+  border-radius: var(--semantics-shape-corner-large);
+  background-color: var(--theme-color-surface-container-low);
+  border: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+  box-shadow:
+    0 var(--semantics-elevation-level-2-key-offset-y)
+      var(--semantics-elevation-level-2-key-blur)
+      var(--theme-color-elevation-shadow-key),
+    0 var(--semantics-elevation-level-2-ambient-offset-y)
+      var(--semantics-elevation-level-2-ambient-blur)
+      var(--theme-color-elevation-shadow-ambient);
+}
+
+.status {
+  min-height: 0;
+  padding: var(--semantics-spacing-8) var(--semantics-spacing-12);
+  font-size: var(--semantics-typography-body-small-font-size);
+  line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.status:empty {
+  display: none;
+}
+
+.listbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-4);
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--semantics-spacing-4);
+  width: 100%;
+  padding: var(--semantics-spacing-12);
+  border: none;
+  border-radius: var(--semantics-shape-corner-medium);
+  background: transparent;
+  color: var(--theme-color-on-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.option:hover,
+.optionActive {
+  background-color: var(--theme-color-surface-container-high);
+}
+
+.option:focus-visible {
+  outline-offset: var(--semantics-spacing-2);
+}
+
+.optionTitle {
+  font-size: var(--semantics-typography-body-medium-font-size);
+  line-height: var(--semantics-typography-body-medium-line-height);
+  font-weight: var(--semantics-typography-font-style-medium);
+  color: var(--theme-color-on-surface);
+}
+
+.optionMeta {
+  font-size: var(--semantics-typography-label-small-font-size);
+  line-height: var(--semantics-typography-label-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+}

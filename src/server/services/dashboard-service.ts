@@ -75,7 +75,7 @@ export async function getDashboardShellData(): Promise<DashboardShellDto> {
           deletedAt: null,
         },
         orderBy: { createdAt: "desc" },
-        take: 12,
+        take: 50,
         select: {
           id: true,
           title: true,

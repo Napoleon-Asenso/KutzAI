@@ -1,5 +1,18 @@
 @import "../../dist/tokens/index.css";
 
+/*
+ * Panel and control edges use a faint version of the outline token instead of
+ * the solid outline-variant. The Figma design separates regions with surface
+ * tone; this keeps a light stroke wherever an edge still needs one.
+ */
+:root {
+  --stroke-subtle: color-mix(
+    in srgb,
+    var(--theme-color-outline-variant) 45%,
+    transparent
+  );
+}
+
 *,
 *::before,
 *::after {
