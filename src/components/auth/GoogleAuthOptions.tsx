@@ -1,9 +1,11 @@
-import { Button } from "@/components/ui/Button";
+import { getButtonClassName } from "@/components/ui/Button";
 import styles from "./GoogleAuthOptions.module.css";
 
 interface GoogleAuthOptionsProps {
   controlClassName?: string;
 }
+
+const GOOGLE_SIGN_IN_PATH = "/api/auth/google/start";
 
 function GoogleMark() {
   return (
@@ -35,25 +37,26 @@ function GoogleMark() {
 }
 
 /**
- * Placeholder for Google OAuth. The button is intentionally disabled: the
- * Auth.js Google provider is not wired yet, so it must not look clickable.
+ * Google sign-in is a full-page redirect to Google, so this is a link styled as
+ * a button rather than a form submit. It works for both sign-in and sign-up:
+ * the callback creates the account when the email is new.
  */
 export function GoogleAuthOptions({
   controlClassName = "",
 }: GoogleAuthOptionsProps) {
   return (
     <div className={styles.group}>
-      <Button
-        type="button"
-        variant="secondary"
-        fullWidth
-        disabled
-        title="Google sign-in is not available yet"
-        className={controlClassName}
+      <a
+        href={GOOGLE_SIGN_IN_PATH}
+        className={getButtonClassName({
+          variant: "secondary",
+          fullWidth: true,
+          className: controlClassName,
+        })}
       >
         <GoogleMark />
         <span>Continue with Google</span>
-      </Button>
+      </a>
 
       <div className={styles.divider}>
         <span>or</span>

@@ -1,5 +1,4 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import {
   CreditTransactionKind,
   NotificationType,
@@ -15,6 +14,7 @@ import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { ActionResult, fail, ok } from "@/lib/validation/errors";
 import { SignupInput } from "@/lib/validation/auth";
 import { normalizeEmail } from "@/lib/validation/fields";
+import { buildWorkspaceSlug } from "@/lib/workspaces/slug";
 import {
   checkSignupThrottle,
   recordSignupFailure,
@@ -50,16 +50,6 @@ export type SignupAccountResult =
       created: false;
       onboardingCompletedAt: Date | null;
     });
-
-function buildWorkspaceSlug(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-  const suffix = randomBytes(4).toString("hex");
-  return `${base || "workspace"}-${suffix}`;
-}
 
 function signupUnavailable(
   correlationId: string

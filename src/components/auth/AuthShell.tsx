@@ -9,6 +9,7 @@ interface AuthShellProps {
   mode: AuthMode;
   title: string;
   subtitle: string;
+  notice?: { message: string; nextAction: string };
   children: ReactNode;
 }
 
@@ -21,7 +22,13 @@ const HEADER_LINKS: Record<
   recovery: { href: "/login", label: "Back to sign in" },
 };
 
-export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
+export function AuthShell({
+  mode,
+  title,
+  subtitle,
+  notice,
+  children,
+}: AuthShellProps) {
   const headerLink = HEADER_LINKS[mode];
 
   return (
@@ -41,6 +48,12 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.subtitle}>{subtitle}</p>
           </div>
+          {notice ? (
+            <div className={styles.errorBanner} role="alert">
+              <span>{notice.message}</span>
+              <span className={styles.errorMeta}>{notice.nextAction}</span>
+            </div>
+          ) : null}
           {children}
         </Card>
       </div>

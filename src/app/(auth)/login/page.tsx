@@ -21,7 +21,58 @@ interface AuthModeContent {
 }
 
 interface LoginPageProps {
-  searchParams: Promise<{ mode?: string | string[]; token?: string | string[] }>;
+  searchParams: Promise<{
+    mode?: string | string[];
+    token?: string | string[];
+    googleError?: string | string[];
+  }>;
+}
+
+const GOOGLE_ERROR_NOTICES: Record<
+  string,
+  { message: string; nextAction: string }
+> = {
+  not_configured: {
+    message: "Google sign-in is not available right now.",
+    nextAction: "Use your email and password, or try again later.",
+  },
+  state: {
+    message: "That Google sign-in attempt expired.",
+    nextAction: "Start the Google sign-in again.",
+  },
+  cancelled: {
+    message: "Google sign-in was cancelled.",
+    nextAction: "Try again whenever you are ready.",
+  },
+  unverified_email: {
+    message: "Google did not confirm your email address.",
+    nextAction: "Use a Google account whose email address is verified.",
+  },
+  account_conflict: {
+    message: "An account already exists with this email address.",
+    nextAction:
+      "Sign in with your password and verify your email before using Google.",
+  },
+  no_workspace: {
+    message: "Your account has no active workspace.",
+    nextAction: "Contact support with your reference ID.",
+  },
+  plan_missing: {
+    message: "Account setup is temporarily unavailable.",
+    nextAction: "Try again shortly.",
+  },
+  failed: {
+    message: "We could not sign you in with Google.",
+    nextAction: "Try again, or sign in with your email and password.",
+  },
+};
+
+function parseGoogleNotice(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw) {
+    return undefined;
+  }
+  return GOOGLE_ERROR_NOTICES[raw];
 }
 
 const AUTH_MODE_CONTENT: Record<AuthMode, AuthModeContent> = {
@@ -132,6 +183,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const mode = parseAuthMode(params.mode);
   const resetToken = parseResetToken(params.token);
   const content = getContent(mode, resetToken);
+  const googleNotice = parseGoogleNotice(params.googleError);
   const csrfToken = await getCsrfTokenForPage();
   // A fresh key per rendered form. Keep this page force-dynamic; a static key
   // would cause every visitor to share one signup operation.
@@ -142,6 +194,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       mode={mode === "reset" ? "recovery" : mode}
       title={content.title}
       subtitle={content.subtitle}
+      notice={googleNotice}
     >
       {mode === "signup" ? (
         <SignupForm
