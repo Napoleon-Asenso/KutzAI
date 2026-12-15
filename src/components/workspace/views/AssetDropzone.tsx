@@ -163,7 +163,7 @@ export function AssetDropzone({
       if (isVideo) {
         await uploadVideoToYouTube(file, fileId, mimeType);
       } else {
-        await uploadAudioToCloudflare(file, fileId, mimeType);
+        await uploadAudioToStorage(file, fileId, mimeType);
       }
     } catch (error) {
       setUploadError(
@@ -286,42 +286,78 @@ export function AssetDropzone({
     router.refresh();
   }
 
-  async function uploadAudioToCloudflare(
+  async function uploadAudioToStorage(
     file: File,
     fileId: string,
     mimeType: string
   ) {
-    // Cloudflare upload goes through the server (audio files are smaller)
-    setUploadProgress((prev) => ({ ...prev, [fileId]: 30 }));
+    // Step 1: Ask the server for a presigned PUT and a pending asset row.
+    setUploadProgress((prev) => ({ ...prev, [fileId]: 10 }));
 
-    const formData = new FormData();
-    // Re-type the file when the browser reports no MIME type for the extension.
-    const typedFile =
-      file.type === mimeType
-        ? file
-        : new File([file], file.name, { type: mimeType });
-    formData.append("file", typedFile);
-
-    const response = await fetchWithCsrf(
+    const presignResponse = await fetchWithCsrf(
       csrfToken,
-      "/api/uploads/cloudflare",
+      "/api/uploads/presign",
       {
         method: "POST",
-        body: formData,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType,
+          fileSize: file.size,
+        }),
       }
     );
 
-    if (!response.ok) {
-      const errorBody = await response.json().catch(() => ({}));
+    if (!presignResponse.ok) {
+      const errorBody = await presignResponse.json().catch(() => ({}));
       throw new Error(
-        errorBody.error?.message || "Failed to upload to Cloudflare."
+        errorBody.error?.message || "Failed to start the upload."
       );
     }
 
-    setUploadProgress((prev) => ({ ...prev, [fileId]: 90 }));
+    const presignData = await presignResponse.json();
+    const { assetId, uploadUrl, headers } = presignData.data;
 
-    const data = await response.json();
-    const saved = data.data.asset;
+    // Step 2: Send the bytes straight to object storage. The file never passes
+    // through the Next.js server.
+    setUploadProgress((prev) => ({ ...prev, [fileId]: 35 }));
+
+    const putResponse = await fetch(uploadUrl, {
+      method: "PUT",
+      body: file,
+      headers,
+    });
+
+    if (!putResponse.ok) {
+      throw new Error("Upload to storage failed. Check the bucket CORS policy.");
+    }
+
+    // Step 3: Ask the server to verify the object and mark it ready.
+    setUploadProgress((prev) => ({ ...prev, [fileId]: 85 }));
+
+    const completeResponse = await fetchWithCsrf(
+      csrfToken,
+      "/api/uploads/complete",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ assetId }),
+      }
+    );
+
+    if (!completeResponse.ok) {
+      const errorBody = await completeResponse.json().catch(() => ({}));
+      throw new Error(
+        errorBody.error?.message || "Failed to finish the upload."
+      );
+    }
+
+    const completeData = await completeResponse.json();
+    const saved = completeData.data.asset;
 
     const asset: UploadedAsset = {
       id: saved.id,
@@ -329,8 +365,8 @@ export function AssetDropzone({
       status: saved.status,
       mimeType: saved.mimeType,
       sizeBytes: saved.sizeBytes,
-      sourceUrl: data.data.sourceUrl,
-      sourcePlatform: "cloudflare",
+      sourceUrl: `/api/assets/${saved.id}/download`,
+      sourcePlatform: saved.storageProvider,
       createdAt: saved.createdAt,
     };
 
@@ -374,9 +410,9 @@ export function AssetDropzone({
 
       <p className={styles.dropDesc}>
         Click or drag files to upload. Videos go privately to the fluxAi
-        YouTube channel, audio goes to Cloudflare. Supports MP4, MOV, WebM
-        video; MP3, WAV, M4A, AAC audio up to {maxUploadLabel} per file on{" "}
-        {planName}.
+        YouTube channel, audio goes to private object storage. Supports MP4,
+        MOV, WebM video; MP3, WAV, M4A, AAC audio up to {maxUploadLabel} per
+        file on {planName}.
       </p>
 
       {isUploading && (

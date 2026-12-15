@@ -29,8 +29,9 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
           <h1 className={styles.title}>Assets</h1>
           <p className={styles.subtitle}>
             Videos are stored privately on the fluxAi YouTube channel. Audio is
-            stored privately on Cloudflare. Rendered 9:16 clips, thumbnails,
-            and <code>.docx</code> deliverables follow your{" "}
+            stored privately in object storage and downloaded through signed
+            links. Rendered 9:16 clips, thumbnails, and{" "}
+            <code>.docx</code> deliverables follow your{" "}
             {data.plan.retentionDays}-day retention window.
           </p>
         </div>
@@ -89,6 +90,14 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
                 Status: {asset.status} · {asset.storageProvider}
                 {asset.sizeBytes ? ` · ${formatBytes(asset.sizeBytes)}` : ""}
               </p>
+              {asset.status === "READY" ? (
+                <a
+                  className={styles.dropDesc}
+                  href={`/api/assets/${asset.id}/download`}
+                >
+                  Download
+                </a>
+              ) : null}
             </Card>
           ))}
         </div>
