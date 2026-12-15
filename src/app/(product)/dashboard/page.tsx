@@ -51,7 +51,8 @@ interface WorkspaceViewContent {
 }
 
 async function loadWorkspaceView(
-  view: WorkspaceView
+  view: WorkspaceView,
+  csrfToken: string
 ): Promise<WorkspaceViewContent> {
   switch (view) {
     case "dashboard": {
@@ -72,7 +73,10 @@ async function loadWorkspaceView(
     }
     case "assets": {
       const data = await getAssetsPageData();
-      return { data, content: <AssetsView data={data} /> };
+      return {
+        data,
+        content: <AssetsView data={data} csrfToken={csrfToken} />,
+      };
     }
     case "settings": {
       const data = await getSettingsPageData();
@@ -117,8 +121,8 @@ export default async function DashboardPage({
     redirect("/dashboard");
   }
 
-  const { data, content } = await loadWorkspaceView(view);
   const csrfToken = await getCsrfTokenForPage();
+  const { data, content } = await loadWorkspaceView(view, csrfToken);
 
   return (
     <DashboardShell

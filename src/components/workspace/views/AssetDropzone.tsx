@@ -7,25 +7,17 @@ import { Button } from "@/components/ui/Button";
 import styles from "./assets-view.module.css";
 
 const CSRF_HEADER_NAME = "x-fluxai-csrf";
-const CSRF_COOKIE_NAME = "fluxai_csrf";
 
-function getCsrfToken(): string | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(
-    new RegExp(`(?:^|; )${CSRF_COOKIE_NAME}=([^;]*)`)
-  );
-  return match && match[1] !== undefined ? decodeURIComponent(match[1]) : null;
-}
-
-async function fetchWithCsrf(input: RequestInfo | URL, init: RequestInit) {
-  const token = getCsrfToken();
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers[CSRF_HEADER_NAME] = token;
-  }
+async function fetchWithCsrf(
+  csrfToken: string,
+  input: RequestInfo | URL,
+  init: RequestInit
+) {
+  const headers: Record<string, string> = {
+    [CSRF_HEADER_NAME]: csrfToken,
+  };
   if (init.headers) {
-    const existing = init.headers as Record<string, string>;
-    Object.assign(headers, existing);
+    Object.assign(headers, init.headers as Record<string, string>);
   }
   return fetch(input, { ...init, headers });
 }
@@ -44,6 +36,7 @@ export interface UploadedAsset {
 interface AssetDropzoneProps {
   maxUploadBytes: number;
   planName: string;
+  csrfToken: string;
   onAssetUploaded?: (asset: UploadedAsset) => void;
 }
 
@@ -77,6 +70,7 @@ function getFileExtension(name: string): string | null {
 export function AssetDropzone({
   maxUploadBytes,
   planName,
+  csrfToken,
   onAssetUploaded,
 }: AssetDropzoneProps) {
   const router = useRouter();
@@ -158,6 +152,7 @@ export function AssetDropzone({
     }
 
     const isVideo = VIDEO_EXTENSIONS.has(getFileExtension(file.name) ?? "");
+    const mimeType = validation.mimeType;
 
     setUploadError(null);
     setIsUploading(true);
@@ -166,9 +161,9 @@ export function AssetDropzone({
 
     try {
       if (isVideo) {
-        await uploadVideoToYouTube(file, fileId);
+        await uploadVideoToYouTube(file, fileId, mimeType);
       } else {
-        await uploadAudioToCloudflare(file, fileId);
+        await uploadAudioToCloudflare(file, fileId, mimeType);
       }
     } catch (error) {
       setUploadError(
@@ -184,21 +179,29 @@ export function AssetDropzone({
     }
   }
 
-  async function uploadVideoToYouTube(file: File, fileId: string) {
+  async function uploadVideoToYouTube(
+    file: File,
+    fileId: string,
+    mimeType: string
+  ) {
     // Step 1: Initiate YouTube resumable upload → get session URL
     setUploadProgress((prev) => ({ ...prev, [fileId]: 10 }));
 
-    const initiateResponse = await fetchWithCsrf("/api/uploads/youtube/initiate", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        fileName: file.name,
-        mimeType: file.type,
-        fileSize: file.size,
-      }),
-    });
+    const initiateResponse = await fetchWithCsrf(
+      csrfToken,
+      "/api/uploads/youtube/initiate",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType,
+          fileSize: file.size,
+        }),
+      }
+    );
 
     if (!initiateResponse.ok) {
       const errorBody = await initiateResponse.json().catch(() => ({}));
@@ -217,8 +220,7 @@ export function AssetDropzone({
       method: "PUT",
       body: file,
       headers: {
-        "Content-Length": String(file.size),
-        "Content-Type": file.type,
+        "Content-Type": mimeType,
       },
     });
 
@@ -236,17 +238,21 @@ export function AssetDropzone({
     setUploadProgress((prev) => ({ ...prev, [fileId]: 90 }));
 
     // Step 3: Register the YouTube video ID (creates project reference, no MediaAsset row)
-    const registerResponse = await fetchWithCsrf("/api/uploads/youtube/complete", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        videoId,
-        fileName: file.name,
-        fileSize: file.size,
-      }),
-    });
+    const registerResponse = await fetchWithCsrf(
+      csrfToken,
+      "/api/uploads/youtube/complete",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          videoId,
+          fileName: file.name,
+          fileSize: file.size,
+        }),
+      }
+    );
 
     if (!registerResponse.ok) {
       const errorBody = await registerResponse.json().catch(() => ({}));
@@ -260,7 +266,7 @@ export function AssetDropzone({
       id: videoId,
       kind: "SOURCE_VIDEO",
       status: "PENDING",
-      mimeType: file.type,
+      mimeType,
       sizeBytes: String(file.size),
       sourceUrl: registerData.data.sourceUrl,
       sourcePlatform: "youtube",
@@ -278,17 +284,30 @@ export function AssetDropzone({
     router.refresh();
   }
 
-  async function uploadAudioToCloudflare(file: File, fileId: string) {
+  async function uploadAudioToCloudflare(
+    file: File,
+    fileId: string,
+    mimeType: string
+  ) {
     // Cloudflare upload goes through the server (audio files are smaller)
     setUploadProgress((prev) => ({ ...prev, [fileId]: 30 }));
 
     const formData = new FormData();
-    formData.append("file", file);
+    // Re-type the file when the browser reports no MIME type for the extension.
+    const typedFile =
+      file.type === mimeType
+        ? file
+        : new File([file], file.name, { type: mimeType });
+    formData.append("file", typedFile);
 
-    const response = await fetchWithCsrf("/api/uploads/cloudflare", {
-      method: "POST",
-      body: formData,
-    });
+    const response = await fetchWithCsrf(
+      csrfToken,
+      "/api/uploads/cloudflare",
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
 
     if (!response.ok) {
       const errorBody = await response.json().catch(() => ({}));
@@ -306,7 +325,7 @@ export function AssetDropzone({
       id: streamUid,
       kind: "SOURCE_AUDIO",
       status: "PENDING",
-      mimeType: file.type,
+      mimeType,
       sizeBytes: String(file.size),
       sourceUrl,
       sourcePlatform: "cloudflare",
@@ -360,8 +379,12 @@ export function AssetDropzone({
 
       {isUploading && (
         <div className={styles.uploadingBar}>
-          {Object.values(uploadProgress).map((p) => (
-            <div key={p} className={styles.uploadingFill} style={{ width: `${p}%` }} />
+          {Object.entries(uploadProgress).map(([uploadId, p]) => (
+            <div
+              key={uploadId}
+              className={styles.uploadingFill}
+              style={{ width: `${p}%` }}
+            />
           ))}
         </div>
       )}

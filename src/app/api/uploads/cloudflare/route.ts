@@ -1,11 +1,14 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireWorkspaceRole } from "@/lib/authz/workspace";
+import { requireWorkspaceRole, WorkspaceAuthError } from "@/lib/authz/workspace";
 import { WorkspaceRole } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { uploadToCloudflare } from "@/lib/uploads/cloudflare";
-import { apiError } from "@/lib/api/responses";
+import { AUTH_NEXT_ACTION, apiError } from "@/lib/api/responses";
+import { getServerEnv } from "@/lib/config/env";
+import { CSRF_HEADER_NAME } from "@/lib/security/csrf-token";
+import { validateCsrfTokenValue } from "@/lib/security/csrf";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +31,17 @@ const cloudflareSchema = z.object({
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
 
+  const csrfToken = req.headers.get(CSRF_HEADER_NAME);
+  if (!(await validateCsrfTokenValue(csrfToken))) {
+    return apiError(
+      403,
+      "CSRF_INVALID",
+      "Your session could not be verified.",
+      "Refresh the page, then try again.",
+      correlationId
+    );
+  }
+
   try {
     const session = await requireWorkspaceRole([
       WorkspaceRole.OWNER,
@@ -35,8 +49,9 @@ export async function POST(req: Request) {
       WorkspaceRole.EDITOR,
     ]);
 
-    const apiToken = process.env.CLOUDFLARE_API_TOKEN;
-    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const env = getServerEnv();
+    const apiToken = env.CLOUDFLARE_API_TOKEN;
+    const accountId = env.CLOUDFLARE_ACCOUNT_ID;
 
     if (!apiToken || !accountId) {
       return apiError(
@@ -120,6 +135,16 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof WorkspaceAuthError) {
+      return apiError(
+        error.statusCode,
+        error.code,
+        error.message,
+        AUTH_NEXT_ACTION,
+        correlationId
+      );
+    }
+
     logEvent("error", "Cloudflare upload failed", {
       correlationId,
       action: "uploads.cloudflare",

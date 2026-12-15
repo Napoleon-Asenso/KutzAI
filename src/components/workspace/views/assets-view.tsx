@@ -6,6 +6,7 @@ import styles from "./assets-view.module.css";
 
 interface AssetsViewProps {
   data: AssetsPageData;
+  csrfToken: string;
 }
 
 function formatBytes(bytesStr: string): string {
@@ -17,7 +18,7 @@ function formatBytes(bytesStr: string): string {
   return `${mb.toFixed(1)} MB`;
 }
 
-export function AssetsView({ data }: AssetsViewProps) {
+export function AssetsView({ data, csrfToken }: AssetsViewProps) {
   const maxUploadLabel = formatBytes(data.plan.maxUploadBytes);
   const maxUploadBytes = Number(data.plan.maxUploadBytes);
 
@@ -47,6 +48,7 @@ export function AssetsView({ data }: AssetsViewProps) {
         <AssetDropzone
           maxUploadBytes={maxUploadBytes}
           planName={data.plan.name}
+          csrfToken={csrfToken}
         />
 
         <Card>

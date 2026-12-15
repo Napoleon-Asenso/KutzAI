@@ -1,10 +1,12 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireWorkspaceRole } from "@/lib/authz/workspace";
+import { requireWorkspaceRole, WorkspaceAuthError } from "@/lib/authz/workspace";
 import { WorkspaceRole } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { apiError } from "@/lib/api/responses";
+import { AUTH_NEXT_ACTION, apiError } from "@/lib/api/responses";
+import { CSRF_HEADER_NAME } from "@/lib/security/csrf-token";
+import { validateCsrfTokenValue } from "@/lib/security/csrf";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +21,17 @@ const completeSchema = z.object({
 
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
+
+  const csrfToken = req.headers.get(CSRF_HEADER_NAME);
+  if (!(await validateCsrfTokenValue(csrfToken))) {
+    return apiError(
+      403,
+      "CSRF_INVALID",
+      "Your session could not be verified.",
+      "Refresh the page, then try again.",
+      correlationId
+    );
+  }
 
   try {
     const session = await requireWorkspaceRole([
@@ -76,6 +89,16 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof WorkspaceAuthError) {
+      return apiError(
+        error.statusCode,
+        error.code,
+        error.message,
+        AUTH_NEXT_ACTION,
+        correlationId
+      );
+    }
+
     logEvent("error", "YouTube upload registration failed", {
       correlationId,
       action: "uploads.youtube.complete",
