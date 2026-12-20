@@ -23,7 +23,7 @@ const AUDIO_MIME_BY_EXTENSION: Record<string, string> = {
   aac: "audio/aac",
 };
 
-type UploadTab = "drag-drop" | "audio" | "large-video" | "link";
+type UploadMode = "video" | "audio" | "large-video" | "link";
 
 interface UnifiedUploadCardProps {
   csrfToken: string;
@@ -59,27 +59,45 @@ async function fetchWithCsrf(
   return fetch(input, { ...init, headers });
 }
 
+const MODE_CONFIG: Record<
+  UploadMode,
+  { label: string; buttonText: string; accept: string }
+> = {
+  video: {
+    label: "Video (≤200 MB)",
+    buttonText: "Select video file",
+    accept: ".mp4,.mov,.webm",
+  },
+  audio: {
+    label: "Audio",
+    buttonText: "Select audio file",
+    accept: ".mp3,.wav,.m4a,.aac",
+  },
+  "large-video": {
+    label: "Large video (>200 MB)",
+    buttonText: "Select large video file",
+    accept: ".mp4,.mov,.webm",
+  },
+  link: {
+    label: "Link",
+    buttonText: "Upload from link",
+    accept: "",
+  },
+};
+
 /**
- * Single unified upload card containing all four upload methods:
- * - Drag & drop small video (≤200 MB) → Cloudflare Stream direct upload
- * - Audio → Cloudflare R2 presigned PUT
- * - Large video (>200 MB) → Cloudflare Stream tus resumable upload
- * - Link → Cloudflare Stream /stream/copy
+ * Single unified upload card containing all four upload methods.
+ * A mode selector chooses the upload type. One action button changes
+ * its text to reflect the current job (select video, select audio,
+ * select large video, or upload link).
  */
 export function UnifiedUploadCard({
   csrfToken,
   maxUploadBytes,
   planName,
 }: UnifiedUploadCardProps) {
-  const [activeTab, setActiveTab] = useState<UploadTab>("drag-drop");
+  const [mode, setMode] = useState<UploadMode>("video");
   const maxUploadLabel = formatBytes(maxUploadBytes);
-
-  const tabs: { value: UploadTab; label: string }[] = [
-    { value: "drag-drop", label: "Drag & drop video (≤200 MB)" },
-    { value: "audio", label: "Upload audio (R2)" },
-    { value: "large-video", label: "Large video via tus (>200 MB)" },
-    { value: "link", label: "Upload from link" },
-  ];
 
   return (
     <Card>
@@ -93,66 +111,57 @@ export function UnifiedUploadCard({
           </p>
         </div>
 
-        <div className={styles.uploadTabs}>
-          <div className={styles.uploadTabsList}>
-            {tabs.map((tab) => (
-              <Button
-                key={tab.value}
-                type="button"
-                variant={
-                  activeTab === tab.value ? "primary" : "secondary"
-                }
-                size="sm"
-                onClick={() => setActiveTab(tab.value)}
-                className={
-                  activeTab === tab.value
-                    ? `${styles.uploadTabTrigger} ${styles.uploadTabTriggerActive}`
-                    : styles.uploadTabTrigger
-                }
-              >
-                {tab.label}
-              </Button>
+        <div className={styles.modeSelector}>
+          <label className={styles.modeSelectorLabel}>Upload as</label>
+          <select
+            id="unified-upload-mode"
+            value={mode}
+            onChange={(event) => setMode(event.target.value as UploadMode)}
+            className={styles.modeSelectorSelect}
+          >
+            {Object.entries(MODE_CONFIG).map(([m, info]) => (
+              <option key={m} value={m as UploadMode}>
+                {info.label}
+              </option>
             ))}
-          </div>
+          </select>
         </div>
 
-        {activeTab === "drag-drop" && (
-          <div className={styles.uploadTabsContent}>
-            <DragDropZone
-              csrfToken={csrfToken}
-              maxUploadBytes={maxUploadBytes}
-              planName={planName}
-              maxUploadLabel={maxUploadLabel}
-            />
-          </div>
+        {mode === "video" && (
+          <DragDropZone
+            csrfToken={csrfToken}
+            maxUploadBytes={maxUploadBytes}
+            planName={planName}
+            maxUploadLabel={maxUploadLabel}
+            buttonText={MODE_CONFIG.video.buttonText}
+            accept={MODE_CONFIG.video.accept}
+          />
         )}
 
-        {activeTab === "audio" && (
-          <div className={styles.uploadTabsContent}>
-            <AudioUploadSection
-              csrfToken={csrfToken}
-              maxUploadBytes={maxUploadBytes}
-              planName={planName}
-              maxUploadLabel={maxUploadLabel}
-            />
-          </div>
+        {mode === "audio" && (
+          <AudioUploadSection
+            csrfToken={csrfToken}
+            maxUploadBytes={maxUploadBytes}
+            planName={planName}
+            maxUploadLabel={maxUploadLabel}
+            buttonText={MODE_CONFIG.audio.buttonText}
+            accept={MODE_CONFIG.audio.accept}
+          />
         )}
 
-        {activeTab === "large-video" && (
-          <div className={styles.uploadTabsContent}>
-            <LargeVideoSection
-              csrfToken={csrfToken}
-              maxUploadBytes={maxUploadBytes}
-              planName={planName}
-              maxUploadLabel={maxUploadLabel}
-            />
-          </div>
+        {mode === "large-video" && (
+          <LargeVideoSection
+            csrfToken={csrfToken}
+            maxUploadBytes={maxUploadBytes}
+            planName={planName}
+            maxUploadLabel={maxUploadLabel}
+            buttonText={MODE_CONFIG["large-video"].buttonText}
+            accept={MODE_CONFIG["large-video"].accept}
+          />
         )}
 
-        {activeTab === "link" && (
-          <div className={styles.uploadTabsContent}>
-            <LinkUploadSection csrfToken={csrfToken} />
-          </div>
+        {mode === "link" && (
+          <LinkUploadSection csrfToken={csrfToken} />
         )}
       </div>
     </Card>
@@ -166,6 +175,8 @@ interface DragDropZoneProps {
   maxUploadBytes: number;
   planName: string;
   maxUploadLabel: string;
+  buttonText: string;
+  accept: string;
 }
 
 function DragDropZone({
@@ -173,6 +184,8 @@ function DragDropZone({
   maxUploadBytes,
   planName,
   maxUploadLabel,
+  buttonText,
+  accept,
 }: DragDropZoneProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -235,7 +248,7 @@ function DragDropZone({
     if (file.size > MAX_DIRECT_UPLOAD_BYTES) {
       return {
         ok: false,
-        message: `Video "${file.name}" is larger than 200 MB. Use the "Large video via tus" tab above.`,
+        message: `Video "${file.name}" is larger than 200 MB. Use the "Large video (>200 MB)" mode.`,
       };
     }
 
@@ -346,83 +359,87 @@ function DragDropZone({
   }
 
   return (
-    <div
-      className={styles.dropzone}
-      data-dragover={isDragOver}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      onClick={handleClick}
-      role="button"
-      tabIndex={0}
-      aria-label="Drag and drop video files or click to upload"
-      aria-busy={isUploading}
-    >
-      <div className={styles.dropIcon}>
-        <svg
-          className="upload-icon"
-          width="48"
-          height="48"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+    <div>
+      <div
+        className={styles.dropzone}
+        data-dragover={isDragOver}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        onClick={handleClick}
+        role="button"
+        tabIndex={0}
+        aria-label="Drag and drop video files or click to upload"
+        aria-busy={isUploading}
+      >
+        <div className={styles.dropIcon}>
+          <svg
+            className="upload-icon"
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </div>
+
+        {uploadError ? (
+          <p className={styles.dropDesc} style={{ color: "var(--theme-color-error)" }}>
+            {uploadError}
+          </p>
+        ) : isDragOver ? (
+          <h2 className={styles.dropTitle}>Drop video here</h2>
+        ) : (
+          <h2 className={styles.dropTitle}>Drag & drop video</h2>
+        )}
+
+        <p className={styles.dropDesc}>
+          Click or drag video files to upload. Files go directly and privately to
+          Cloudflare Stream. Supports MP4, MOV, WebM video up to 200 MB per file
+          on {planName}.
+        </p>
+
+        {isUploading && Object.values(uploadProgress).length > 0 && (
+          <div className={styles.uploadingBar}>
+            {Object.entries(uploadProgress).map(([uploadId, p]) => (
+              <div
+                key={uploadId}
+                className={styles.uploadingFill}
+                style={{ width: `${p}%` }}
+              />
+            ))}
+          </div>
+        )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={accept}
+          onChange={(e) => handleFileSelect(e.target.files)}
           aria-hidden="true"
-        >
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="17 8 12 3 7 8" />
-          <line x1="12" y1="3" x2="12" y2="15" />
-        </svg>
+          style={{ display: "none" }}
+        />
       </div>
 
-      {uploadError ? (
-        <p className={styles.dropDesc} style={{ color: "var(--theme-color-error)" }}>
-          {uploadError}
-        </p>
-      ) : isDragOver ? (
-        <h2 className={styles.dropTitle}>Drop video here</h2>
-      ) : (
-        <h2 className={styles.dropTitle}>Drag & drop video</h2>
-      )}
-
-      <p className={styles.dropDesc}>
-        Click or drag video files to upload. Files go directly and privately to
-        Cloudflare Stream. Supports MP4, MOV, WebM video up to 200 MB per file
-        on {planName}. For audio or larger videos, use the other tabs above.
-      </p>
-
-      {isUploading && Object.values(uploadProgress).length > 0 && (
-        <div className={styles.uploadingBar}>
-          {Object.entries(uploadProgress).map(([uploadId, p]) => (
-            <div
-              key={uploadId}
-              className={styles.uploadingFill}
-              style={{ width: `${p}%` }}
-            />
-          ))}
-        </div>
-      )}
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".mp4,.mov,.webm"
-        onChange={(e) => handleFileSelect(e.target.files)}
-        aria-hidden="true"
-        style={{ display: "none" }}
-      />
-
-      <Button
-        type="button"
-        variant="primary"
-        size="md"
-        disabled={isUploading}
-        onClick={handleClick}
-      >
-        {isUploading ? "Uploading" : "Select video file"}
-      </Button>
+      <div className={styles.linkActions}>
+        <Button
+          type="button"
+          variant="primary"
+          size="md"
+          disabled={isUploading}
+          onClick={handleClick}
+        >
+          {buttonText}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -434,6 +451,8 @@ interface AudioUploadSectionProps {
   maxUploadBytes: number;
   planName: string;
   maxUploadLabel: string;
+  buttonText: string;
+  accept: string;
 }
 
 function AudioUploadSection({
@@ -441,16 +460,14 @@ function AudioUploadSection({
   maxUploadBytes,
   planName,
   maxUploadLabel,
+  buttonText,
+  accept,
 }: AudioUploadSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  function handleClick() {
-    fileInputRef.current?.click();
-  }
 
   async function handleFileSelect(files: FileList | null) {
     if (!files) return;
@@ -606,6 +623,10 @@ function AudioUploadSection({
     });
   }
 
+  function handleClick() {
+    fileInputRef.current?.click();
+  }
+
   return (
     <div>
       {uploadError ? (
@@ -620,21 +641,24 @@ function AudioUploadSection({
         </p>
       ) : null}
 
-      <Input
-        id="unified-audio-upload-file"
-        type="file"
-        label="Audio file"
-        accept=".mp3,.wav,.m4a,.aac"
-        value=""
-        onChange={(event) => handleFileSelect(event.target.files)}
-        disabled={isUploading}
-        required
-      />
+      <p className={styles.dropDesc}>
+        Select an audio file (MP3, WAV, M4A, AAC). It goes directly and
+        privately to Cloudflare R2 via a short-lived presigned PUT URL.
+      </p>
 
       <p className={styles.dropDesc}>
         Up to {maxUploadLabel} per file on {planName}. No audio bytes pass
         through fluxAi servers.
       </p>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={accept}
+        onChange={(e) => handleFileSelect(e.target.files)}
+        aria-hidden="true"
+        style={{ display: "none" }}
+      />
 
       <div className={styles.linkActions}>
         <Button
@@ -644,7 +668,7 @@ function AudioUploadSection({
           disabled={isUploading}
           onClick={handleClick}
         >
-          {isUploading ? "Uploading audio" : "Select audio file"}
+          {buttonText}
         </Button>
         {isUploading && (
           <div className={styles.uploadingBar}>
@@ -666,6 +690,8 @@ interface LargeVideoSectionProps {
   maxUploadBytes: number;
   planName: string;
   maxUploadLabel: string;
+  buttonText: string;
+  accept: string;
 }
 
 function LargeVideoSection({
@@ -673,16 +699,14 @@ function LargeVideoSection({
   maxUploadBytes,
   planName,
   maxUploadLabel,
+  buttonText,
+  accept,
 }: LargeVideoSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  function handleClick() {
-    fileInputRef.current?.click();
-  }
 
   async function handleFileSelect(files: FileList | null) {
     if (!files) return;
@@ -706,7 +730,7 @@ function LargeVideoSection({
     if (file.size <= MAX_DIRECT_UPLOAD_BYTES) {
       return {
         ok: false,
-        message: `This upload is for large videos (>200 MB). "${file.name}" is smaller; use the "Drag & drop video" tab instead.`,
+        message: `This mode is for large videos (>200 MB). "${file.name}" is smaller; use the "Video (≤200 MB)" mode instead.`,
       };
     }
 
@@ -857,6 +881,10 @@ function LargeVideoSection({
     });
   }
 
+  function handleClick() {
+    fileInputRef.current?.click();
+  }
+
   return (
     <div>
       {uploadError ? (
@@ -871,21 +899,25 @@ function LargeVideoSection({
         </p>
       ) : null}
 
-      <Input
-        id="unified-video-tus-upload-file"
-        type="file"
-        label="Large video file"
-        accept=".mp4,.mov,.webm"
-        value=""
-        onChange={(event) => handleFileSelect(event.target.files)}
-        disabled={isUploading}
-        required
-      />
+      <p className={styles.dropDesc}>
+        Select a large video file (MP4, MOV, WebM). Upload uses Cloudflare
+        Stream tus resumable protocol with chunking, pause/resume, and
+        automatic retry.
+      </p>
 
       <p className={styles.dropDesc}>
         For files over 200 MB up to {maxUploadLabel} per file on {planName}.
-        Smaller videos use the &quot;Drag &amp; drop video&quot; tab.
+        Smaller videos use the &quot;Video (≤200 MB)&quot; mode.
       </p>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={accept}
+        onChange={(e) => handleFileSelect(e.target.files)}
+        aria-hidden="true"
+        style={{ display: "none" }}
+      />
 
       <div className={styles.linkActions}>
         <Button
@@ -895,7 +927,7 @@ function LargeVideoSection({
           disabled={isUploading}
           onClick={handleClick}
         >
-          {isUploading ? "Uploading video" : "Select large video file"}
+          {buttonText}
         </Button>
         {isUploading && (
           <div className={styles.uploadingBar}>

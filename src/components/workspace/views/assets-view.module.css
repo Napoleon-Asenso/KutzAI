@@ -232,31 +232,38 @@
   gap: var(--semantics-spacing-24);
 }
 
-.uploadTabs {
+.modeSelector {
   display: flex;
   flex-direction: column;
-  gap: var(--semantics-spacing-12);
-}
-
-.uploadTabsList {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--semantics-spacing-8);
-  border-bottom: var(--semantics-spacing-1) solid var(--stroke-subtle);
-  padding-bottom: var(--semantics-spacing-8);
   margin-bottom: var(--semantics-spacing-16);
 }
 
-.uploadTabTrigger {
-  border-bottom: var(--semantics-spacing-2) solid transparent;
-  padding-bottom: calc(var(--semantics-spacing-8) - var(--semantics-spacing-2));
+.modeSelectorLabel {
+  display: block;
+  font-size: var(--semantics-typography-label-small-font-size);
+  line-height: var(--semantics-typography-label-small-line-height);
+  color: var(--theme-color-on-surface-variant);
 }
 
-.uploadTabTriggerActive {
-  border-bottom-color: var(--theme-color-primary);
+.modeSelectorSelect {
+  width: 100%;
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
+  border-radius: var(--semantics-shape-corner-medium);
+  border: var(--semantics-spacing-1) solid var(--stroke-subtle);
+  background-color: var(--theme-color-surface-container-low);
+  color: var(--theme-color-on-surface);
+  font-size: var(--semantics-typography-body-medium-font-size);
+  line-height: var(--semantics-typography-body-medium-line-height);
+  cursor: pointer;
 }
 
-.uploadTabsContent {
+.modeSelectorSelect:focus {
+  outline: var(--semantics-border-width-2) solid var(--theme-color-outline-focus);
+  outline-offset: var(--semantics-spacing-2);
+}
+
+.uploadSection {
   display: flex;
   flex-direction: column;
   gap: var(--semantics-spacing-16);
