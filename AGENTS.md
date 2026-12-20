@@ -31,7 +31,7 @@ fluxAi is a web application that turns long-form media and documents into publis
 
 The v1 product must do all of this:
 
-- Accept a URL, a video upload, an audio upload, or a document upload.
+- Accept a URL (including public social media video or audio links from any account across platforms such as YouTube, TikTok, Instagram, Facebook, X, or LinkedIn), a video upload, an audio upload, or a document upload.
 - Extract a transcript with word-level timestamps.
 - Produce a short summary, long summary, key points, topics, quotes, and 5 to 20 clip candidates.
 - Build an editable cut list with versions.
@@ -104,7 +104,7 @@ All external work goes through these interfaces. Do not call a provider SDK from
 
 | Interface | Responsibility |
 |---|---|
-| `SourceResolver` | Resolve URLs and fetch permitted media or article text |
+| `SourceResolver` | Resolve public social media URLs, direct media URLs, and article text without requiring social OAuth |
 | `Transcriber` | Speech to text, diarization, word timestamps |
 | `ReasoningModel` | Summaries, moment detection, prompt planning, document generation |
 | `Renderer` | Vertical clip rendering, captions, thumbnails |
@@ -148,14 +148,14 @@ This section is binding. If you break any rule here, the task failed, even if th
 - Never build a v1 non-goal. The non-goals in PRD section 3.2 are binding.
 - Never add synthetic AI video, avatars, voice cloning, or text to video.
 - Never build a full browser multi-track NLE, keyframe animation, or frame-accurate advanced editing.
-- Never add direct publishing or scheduling to TikTok, YouTube, Instagram, or LinkedIn. The `Platform` enum is output targeting metadata only.
+- Never add direct publishing, scheduling, or social OAuth account connections for TikTok, YouTube, Instagram, or LinkedIn in v1. The `Platform` enum is output targeting metadata only.
 - Never add live-stream ingestion or real-time recording.
 - Never add real-time collaborative editing. Team collaboration is asynchronous.
 - Never add a public API, customer webhooks, white-label, SSO, or enterprise admin.
 - Never add password login or another identity provider. Use Auth.js with email magic link and Google OAuth only.
 - Never add native iOS or Android apps. The product is responsive web only.
 - Never add a music library, licensed music, or automatic background music.
-- Never bypass DRM, paywalls, platform terms, or copyright.
+- Never bypass DRM, paywalls, private/login-gated access controls, or copyright takedown rules.
 - Never add non-English UI. Analysis and output quality are optimized for English.
 - Never add team features below Agency.
 - Never add credit top-ups, annual billing, or custom plans.
@@ -306,7 +306,7 @@ The role matrix is fixed:
 ### 3.6 Security and content safety
 
 - Validate every URL for scheme, host, redirects, and resolved IP address. Block private, loopback, link-local, and metadata-service addresses. Pin the resolved address for the fetch and revalidate after redirects. FR-022 and FR-151.
-- Never fetch a URL that bypasses DRM, a paywall, platform terms, or robots directives. PRD 6.2.
+- Never fetch a URL that bypasses DRM, paywalls, or private/login-gated access controls. Public social media video/audio links from any account are permitted through `SourceResolver` without requiring a user social OAuth connection. PRD 5.3 and 6.2.
 - Require and record the rights attestation with a timestamp and user ID before processing starts. FR-021.
 - Use short-lived presigned uploads directly to private object storage. Scope every upload to a workspace and project. Never proxy large uploads through the Next.js server. Verify the scope on finalize. FR-023 and PRD 7.9.
 - Verify checksum, MIME type, size, and duration after upload. Run malware scanning before processing. Reject executables and MIME mismatches. FR-024 and FR-152.

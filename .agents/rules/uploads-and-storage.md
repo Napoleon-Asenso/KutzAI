@@ -18,7 +18,7 @@ Every rule below passes one test: if the agent breaks it and the feature still r
   - Creator: 180 minutes, 5 GB.
   - Pro: 240 minutes, 5 GB.
   - Agency: 480 minutes, 10 GB.
-- URL inputs include direct MP4, MOV, MP3, WAV, and M4A links, podcast pages and RSS enclosures, article and blog URLs, and platform URLs accessed through permitted APIs.
+- URL inputs include public social media video and audio links from any account (YouTube watch pages/Shorts, TikTok, Instagram Reels/posts, Facebook Watch/videos, X, LinkedIn, etc.), direct MP4, MOV, MP3, WAV, and M4A links, podcast pages and RSS enclosures, and article and blog URLs, all resolved through `SourceResolver` without requiring a user social OAuth connection.
 - Article and blog URLs are text sources. They produce summaries, structured documents, and text cut lists. They never produce rendered clips.
 - Require a rights attestation with a timestamp and user ID before processing starts.
 - Reject invalid, unsupported, zero-byte, oversized, or duration-overrun sources before creating a credit hold.
@@ -76,7 +76,7 @@ Every rule below passes one test: if the agent breaks it and the feature still r
 
 - Validate every URL before fetch. Block private, loopback, link-local, and metadata-service addresses. Revalidate after redirects. See `security.md`.
 - Fetch URLs only through `SourceResolver`.
-- Never fetch a URL that bypasses DRM, a paywall, platform terms, or robots directives.
+- Never fetch a URL that bypasses DRM, a paywall, or private/login-gated access controls. Public social media links from any account are permitted when publicly accessible without bypassing login walls.
 - Never trust a client-supplied storage key, bucket, or prefix.
 - Never store secrets in object metadata or file names.
 

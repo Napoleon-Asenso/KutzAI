@@ -48,7 +48,7 @@ Every rule below passes one test: if the agent breaks it and the feature still r
 - Block private, loopback, link-local, and metadata-service addresses.
 - Pin the resolved address for the fetch and revalidate after redirects.
 - Never fetch a URL outside `SourceResolver`.
-- Never fetch a URL that bypasses DRM, a paywall, platform terms, or robots directives.
+- Never fetch a URL that bypasses DRM, a paywall, or private/login-gated access controls. Public social media video and audio links from any account are permitted through `SourceResolver` without requiring social OAuth.
 - Require and record the rights attestation with a timestamp and user ID before processing starts.
 - Never use raw SQL outside reviewed migration DDL, the reviewed queue claim query, or a case Prisma cannot express. Parameterize values and get the query reviewed.
 - Never use `eval`, dynamic code execution, or unsanitized `dangerouslySetInnerHTML`.

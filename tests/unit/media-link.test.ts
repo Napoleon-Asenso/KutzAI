@@ -158,25 +158,28 @@ describe("media link parsing", () => {
     }
   });
 
-  it("explains that known platform page links are not direct media", () => {
+  it("accepts public social media page links from any account", () => {
     const cases = [
-      ["https://www.youtube.com/watch?v=abc123", "YouTube"],
-      ["https://youtu.be/abc123", "YouTube"],
-      ["https://www.youtube.com/shorts/abc123", "YouTube"],
-      ["https://www.tiktok.com/@creator/video/123456", "TikTok"],
-      ["https://vm.tiktok.com/ZMabc123/", "TikTok"],
-      ["https://www.instagram.com/reel/abc123/", "Instagram"],
-      ["https://www.facebook.com/watch/?v=123", "Facebook"],
-    ] as const;
+      "https://www.youtube.com/watch?v=abc123",
+      "https://youtu.be/abc123",
+      "https://www.youtube.com/shorts/abc123",
+      "https://www.tiktok.com/@creator/video/123456",
+      "https://vm.tiktok.com/ZMabc123/",
+      "https://www.instagram.com/reel/abc123/",
+      "https://www.facebook.com/watch/?v=123",
+      "https://twitter.com/user/status/123",
+      "https://x.com/user/status/123",
+      "https://www.linkedin.com/posts/activity-123",
+    ];
 
-    for (const [url, platform] of cases) {
+    for (const url of cases) {
       const result = parseMediaLink(url);
-      assert.equal(result.ok, false, url);
-      if (result.ok) {
+      assert.equal(result.ok, true, url);
+      if (!result.ok) {
         continue;
       }
-      assert.equal(result.code, "UNSUPPORTED_LINK_PAGE", url);
-      assert.equal(result.platform, platform, url);
+      assert.equal(result.link.kind, "video", url);
+      assert.equal(result.link.mimeType, "video/mp4", url);
     }
   });
 

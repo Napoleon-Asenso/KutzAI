@@ -506,11 +506,11 @@ describe(
       await archiveProject(created.data.project.id);
     });
 
-    it("rejects webpage, unsafe, and unresolved links without calling Cloudflare or saving rows", async () => {
+    it("accepts public social media links and passes them to Cloudflare Stream without saving rows until copy succeeds", async () => {
       const fake = createFakeStream(suffix);
       const before = await counts(workspaceA);
 
-      const page = await createLinkUpload(
+      const youtube = await createLinkUpload(
         {
           workspaceId: workspaceA,
           userId: userA,
@@ -518,11 +518,40 @@ describe(
         },
         deps(fake)
       );
-      assert.equal(page.ok, false);
-      if (!page.ok) {
-        assert.equal(page.code, "UNSUPPORTED_LINK_PAGE");
-        assert.equal(page.platform, "YouTube");
+      assert.equal(youtube.ok, true);
+      if (!youtube.ok) {
+        return;
       }
+      assert.equal(fake.copyRequests.length, 1);
+      assert.equal(fake.copyRequests[0]?.url, "https://www.youtube.com/watch?v=abc123");
+
+      const tiktok = await createLinkUpload(
+        {
+          workspaceId: workspaceA,
+          userId: userA,
+          url: "https://www.tiktok.com/@creator/video/123456",
+        },
+        deps(fake)
+      );
+      assert.equal(tiktok.ok, true);
+      if (!tiktok.ok) {
+        return;
+      }
+      assert.equal(fake.copyRequests.length, 2);
+      assert.equal(fake.copyRequests[1]?.url, "https://www.tiktok.com/@creator/video/123456");
+
+      // Clean up: delete projects and assets so subsequent tests see a clean count
+      await prisma.mediaAsset.deleteMany({
+        where: { workspaceId: workspaceA },
+      });
+      await prisma.project.deleteMany({
+        where: { workspaceId: workspaceA },
+      });
+    });
+
+    it("rejects invalid, unsafe, and unresolved links without calling Cloudflare or saving rows", async () => {
+      const fake = createFakeStream(suffix);
+      const before = await counts(workspaceA);
 
       const invalid = await createLinkUpload(
         {

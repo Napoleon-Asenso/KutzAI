@@ -70,7 +70,7 @@ If these sources conflict, stop and ask. Do not invent a retention period or a s
 - NEVER leave an orphan asset without a workspace, project, or retention record.
 - NEVER store secrets in object metadata or file names.
 - NEVER fetch a URL outside `SourceResolver`.
-- NEVER bypass DRM, a paywall, platform terms, or robots directives.
+- NEVER bypass DRM, a paywall, or private/login-gated access controls. Public social media video/audio links from any account are permitted through `SourceResolver` without requiring social OAuth.
 - NEVER add synthetic AI video, avatars, voice cloning, or text-to-video.
 - NEVER add a full browser multi-track NLE.
 

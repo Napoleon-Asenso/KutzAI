@@ -43,7 +43,7 @@ All provider work goes through these interfaces:
 
 | Interface | Responsibility |
 |---|---|
-| `SourceResolver` | Resolve URLs and fetch permitted media or article text |
+| `SourceResolver` | Resolve public social media URLs, direct media URLs, and article text without requiring social OAuth |
 | `Transcriber` | Speech to text, diarization, word timestamps |
 | `ReasoningModel` | Summaries, moment detection, prompt planning, document generation |
 | `Renderer` | Vertical clip rendering, captions, thumbnails |
@@ -87,7 +87,7 @@ Rules:
 
 ## 4. Source resolution and transcription
 
-- URL sources go through `SourceResolver`. It must honor robots, platform terms, DRM, paywall, and rights rules.
+- URL sources (including public social media video and audio links from any account across YouTube, TikTok, Instagram, Facebook, X, LinkedIn, and similar platforms) go through `SourceResolver`. It must honor rights rules and never bypass DRM, paywalls, or private/login-gated access controls; no social OAuth connection is required.
 - Never scrape a URL outside `SourceResolver`.
 - Validate URLs for SSRF before fetch. See `security.md`.
 - Article and blog URLs are text sources. They produce summaries, structured documents, and text cut lists, not clips.
@@ -150,7 +150,7 @@ Rules:
 
 - No synthetic AI video, avatars, voice cloning, or text-to-video.
 - No full browser multi-track NLE, keyframe animation, or frame-accurate advanced editing.
-- No direct publishing or scheduling to social platforms.
+- No direct publishing, scheduling, or social OAuth account connections to social platforms.
 - No live-stream ingestion or real-time recording.
 - No music library or automatic background music.
 - No OCR for scanned PDFs in v1.

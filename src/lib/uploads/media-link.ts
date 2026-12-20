@@ -272,10 +272,11 @@ function deriveTitle(fileName: string, hostname: string): string {
 
 /**
  * Validate a user-supplied media link before Cloudflare Stream fetches it.
- * Direct media extensions determine the media kind and MIME type. Known
- * webpage hosts and page URLs are rejected early with a specific message;
- * extensionless CDN links are allowed and default to video unless the caller
- * supplies a media type.
+ * Direct media extensions determine the media kind and MIME type. Public
+ * social media links (YouTube, TikTok, Instagram, Facebook, X, LinkedIn, etc.)
+ * are permitted and passed to Cloudflare Stream for fetching. Extensionless
+ * CDN links are allowed and default to video unless the caller supplies a
+ * media type.
  */
 export function parseMediaLink(
   rawUrl: string,
@@ -327,22 +328,22 @@ export function parseMediaLink(
       };
     }
 
-    if (PAGE_EXTENSIONS.has(extension)) {
-      const platform = detectPlatform(url.hostname);
+    // Public social media page URLs are permitted; Cloudflare Stream fetches
+    // the media directly. Only non-platform page URLs are rejected.
+    if (PAGE_EXTENSIONS.has(extension) && !detectPlatform(url.hostname)) {
       return {
         ok: false,
         code: "UNSUPPORTED_LINK_PAGE",
-        ...(platform ? { platform } : {}),
       };
     }
   }
 
+  // Public social media links are permitted without OAuth. Cloudflare Stream
+  // performs the actual fetch; private/login-gated links will be rejected by
+  // the provider.
   const platform = detectPlatform(url.hostname);
-  if (platform) {
-    return { ok: false, code: "UNSUPPORTED_LINK_PAGE", platform };
-  }
 
-  if (extension && UNSUPPORTED_EXTENSIONS.has(extension)) {
+  if (extension && UNSUPPORTED_EXTENSIONS.has(extension) && !platform) {
     return { ok: false, code: "UNSUPPORTED_LINK_TYPE" };
   }
 

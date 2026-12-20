@@ -280,7 +280,7 @@ export function LinkUploadForm({ csrfToken }: LinkUploadFormProps) {
           type="url"
           label="Media link"
           placeholder="https://cdn.example.com/episode.mp4"
-          hint="Direct MP4, MOV, WebM, MP3, WAV, M4A, or AAC links and CDN URLs. YouTube, TikTok, and Instagram page links are not direct files."
+          hint="Direct MP4, MOV, WebM, MP3, WAV, M4A, or AAC links, CDN URLs, and public social media video/audio links (YouTube, TikTok, Instagram, Facebook, X, LinkedIn)."
           value={url}
           onChange={(event) => {
             setUrl(event.target.value);

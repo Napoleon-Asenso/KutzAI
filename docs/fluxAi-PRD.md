@@ -5,13 +5,13 @@
 | Document version | 1.0 |
 | Status | Draft for build |
 | Owner | Product |
-| Last updated | 29 November 2026 |
+| Last updated | 20 December 2026 |
 | Launch scope | Web, English UI, USD pricing, Flutterwave |
 | Locked stack | Next.js App Router + TypeScript, Prisma ORM, PostgreSQL |
 
 ## 1. Product Summary
 
-fluxAi is a web application that turns long-form content into publish-ready short-form assets and structured deliverables. A user pastes a URL or uploads a video, audio file, or document. fluxAi extracts the transcript, identifies the strongest moments, writes hooks, titles, summaries, and show notes, builds an editable cut list, and renders vertical 9:16 clips under 30 seconds with captions. It also produces `.docx` deliverables and exportable cut lists.
+fluxAi is a web application that turns long-form content into publish-ready short-form assets and structured deliverables. A user pastes a URL (including public social media video or audio links from any account across platforms such as YouTube, TikTok, Instagram, Facebook, X, or LinkedIn) or uploads a video, audio file, or document. fluxAi extracts the transcript, identifies the strongest moments, writes hooks, titles, summaries, and show notes, builds an editable cut list, and renders vertical 9:16 clips under 30 seconds with captions. It also produces `.docx` deliverables and exportable cut lists.
 
 The core loop is:
 
@@ -34,7 +34,7 @@ The core loop is:
 - Structured outputs beyond clips: summaries, show notes, cut lists, and `.docx`.
 - A shared team workspace and pooled credits at the $10 tier.
 
-**V1 boundaries:** no synthetic AI video or avatars, no full browser multi-track NLE, no direct social publishing, no live-stream ingestion, no native mobile apps, and no public API.
+**V1 boundaries:** public social media video/audio link ingestion (no social OAuth connection required) is included; no synthetic AI video or avatars, no full browser multi-track NLE, no social account OAuth connections, no direct social publishing, no live-stream ingestion, no native mobile apps, and no public API.
 
 **Launch definition of done:** a new user can sign up, add a valid 60-minute video, receive a transcript and clip candidates, render at least one 9:16 clip with captions, download it, and upgrade through Flutterwave without support intervention.
 
@@ -96,13 +96,13 @@ Existing tools have additional gaps:
 
 - No synthetic AI video generation, avatars, voice cloning, or text-to-video.
 - No full browser multi-track NLE, keyframe animation, or frame-accurate advanced editing.
-- No direct publishing or scheduling to TikTok, YouTube, Instagram, or LinkedIn in v1.
+- No direct publishing, scheduling, or social OAuth account connections to TikTok, YouTube, Instagram, or LinkedIn in v1.
 - No live-stream ingestion or real-time recording.
 - No real-time collaborative editing; team collaboration is asynchronous.
 - No public API, webhooks for customers, white-label, SSO, or enterprise admin in v1.
 - No native iOS/Android apps; responsive web only.
 - No music library, licensed music, or automatic background music.
-- No bypassing DRM, paywalls, platform terms, or copyright.
+- No bypassing DRM, paywalls, or private/login-gated access controls, and no processing content without rights attestation or in violation of copyright takedown rules.
 - No non-English UI at launch; source transcription may support multiple languages, but analysis and output quality are optimized for English.
 - No team features below the Agency tier.
 - No credit top-ups, annual billing, or custom plans at launch; these are open questions.
@@ -215,7 +215,7 @@ The monthly credit pool is the primary budget. Clip export caps are abuse ceilin
 
 | Input | Supported examples | Limits |
 |---|---|---|
-| URL | Direct MP4/MOV/MP3/WAV/M4A links, podcast episode pages and RSS enclosures, article and blog URLs, and platform URLs accessed through permitted APIs or features | Must be publicly accessible or authorized by the user; platform terms apply; no DRM or paywall bypass; max duration and size follow the plan. |
+| URL | Public social media video and audio links from any public account (YouTube watch pages/Shorts, TikTok, Instagram Reels/posts, Facebook Watch/videos, X, LinkedIn, etc.), direct MP4/MOV/MP3/WAV/M4A links, podcast episode pages and RSS enclosures, and article/blog URLs | Must be publicly accessible without login, paywall, or DRM bypass; resolved via `SourceResolver` without requiring a connected social OAuth account; rights attestation required; max duration and size follow the plan. |
 | Video upload | MP4, MOV, WebM | H.264/H.265 preferred; max duration and size follow the plan. |
 | Audio upload | MP3, WAV, M4A, AAC | Max duration follows the plan. |
 | Document upload | PDF with a text layer, DOCX, TXT, MD | Max 100 pages or 50,000 words. Scanned PDFs fail with a clear OCR message in v1. |
@@ -224,7 +224,7 @@ Article and blog URLs are text sources. They produce summaries, structured docum
 
 | ID | Requirement | Priority | Acceptance criteria |
 |---|---|---|---|
-| FR-020 | A user can create a project from a URL, an upload, or a document. | P0 | The project appears immediately with a processing status and a stable project URL. |
+| FR-020 | A user can create a project from a URL (including public social media video/audio links from any account), an upload, or a document. | P0 | Public social media, direct media, podcast, and article URLs resolve through `SourceResolver` without requiring a connected social OAuth account; the project appears immediately with a processing status and a stable project URL. |
 | FR-021 | The user must attest that they own or have permission to process the source. | P0 | Processing cannot start until the attestation is recorded with a timestamp and user ID. |
 | FR-022 | URL ingestion validates the scheme, host, redirects, and resolved IP addresses. | P0 | Private, loopback, link-local, and metadata-service addresses are blocked; redirects are revalidated. |
 | FR-023 | Uploads use short-lived presigned URLs directly to object storage. | P0 | The app never proxies large files through the Next.js server; checksum and MIME type are verified after upload. |
@@ -274,7 +274,7 @@ Article and blog URLs are text sources. They produce summaries, structured docum
 | FR-074 | Pro and Agency plans can apply a brand kit. | P0 | Logo, colors, font, and caption preset are applied consistently across clips. |
 | FR-075 | Free renders include a watermark. | P0 | Watermark is bottom-right, does not obscure captions, and is removed automatically after upgrade and re-render. |
 | FR-076 | Users can download MP4, SRT, VTT, and a thumbnail JPG. | P0 | Downloads use short-lived signed URLs and record the download in the audit log. |
-| FR-077 | Direct publishing is not available in v1. | P0 | The UI offers download only; no social account connection is required. |
+| FR-077 | Direct publishing and social OAuth account connections are not available in v1. | P0 | The UI offers download only; no social account connection is required for URL ingestion or export. |
 
 **Supported prompt edits [ASSUMPTION]:** the brief requires text-prompt refinement but does not define the edit vocabulary. This list is needed to constrain the AI planner and prevent it from behaving like an unbounded NLE.
 
@@ -475,7 +475,7 @@ The pipeline is asynchronous, idempotent, and credit-aware. No stage performs ex
 
 **Ingest and normalize**
 
-- URL sources are resolved through a provider adapter. The adapter must respect platform terms, robots directives, and DRM. It must not bypass paywalls or access controls.
+- URL sources (including public social media video and audio links from any account across YouTube, TikTok, Instagram, Facebook, X, LinkedIn, and similar platforms) are resolved through the `SourceResolver` adapter using a public media-extraction service or direct fetch, without requiring a user social OAuth connection. The adapter must not bypass DRM, paywalls, or private/login-gated access controls.
 - Uploads go directly to a private object storage bucket through a presigned URL. The server verifies checksum, MIME type, size, and duration after upload.
 - FFmpeg extracts audio, normalizes loudness, and records codec, duration, sample rate, and channel count.
 - Documents are parsed to text. PDF parsing uses the text layer only in v1. Encrypted or image-only PDFs fail with a clear OCR message.
@@ -527,7 +527,7 @@ The following interfaces keep provider choices configurable while the applicatio
 
 | Interface | Responsibility | Candidate providers | Notes |
 |---|---|---|---|
-| `SourceResolver` | Resolve URLs and fetch permitted media or article text | Platform APIs, authorized extraction service, direct HTTP fetch | Must enforce rights, robots, and SSRF rules |
+| `SourceResolver` | Resolve public social media URLs, direct media URLs, and article text | Media extraction service (e.g., `yt-dlp` / managed extractor), platform APIs, direct HTTP fetch | Supports public social media video/audio links from any account without OAuth; must enforce rights, SSRF, DRM, paywall, and private-source blocks |
 | `Transcriber` | Speech-to-text, diarization, word timestamps | Deepgram, AssemblyAI, OpenAI Whisper | Provider selected by environment and source language |
 | `ReasoningModel` | Summaries, moment detection, prompt planning, document generation | OpenAI, Anthropic, Google | Model router with cost and latency caps |
 | `Renderer` | Vertical clip rendering, captions, thumbnails | FFmpeg worker, managed rendering API | FFmpeg is the default; managed API is a fallback |
@@ -675,7 +675,7 @@ The web application and worker service are separate deployables. They share the 
 | Rendering | `Renderer` adapter receives a render manifest | Worker URL or managed render API key | Retry; release credits on final failure |
 | Object storage | `ObjectStorage` adapter | Bucket, region, access key, secret key, endpoint | Job retries; upload shows recoverable error |
 | Email | `EmailProvider` adapter | API key, from address, reply-to | Retry; in-app notification still records the event |
-| Source resolution | `SourceResolver` adapter | Platform credentials or extraction service key | Clear unsupported-source error; no charge |
+| Source resolution | `SourceResolver` adapter | Extraction service configuration/API key or platform credentials | Clear unsupported/private/DRM-source error; no charge |
 
 All provider keys are server-only. No provider key is exposed through `NEXT_PUBLIC_*` variables. Logs redact authorization headers, cookies, tokens, and signed URLs.
 
@@ -922,7 +922,7 @@ These are explicitly out of v1 scope.
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Copyright or platform terms violation from URL ingestion | High | High | Rights attestation, permitted-source adapters, no DRM or paywall bypass, takedown process, legal review |
+| Copyright or access-control violation from URL ingestion | High | High | Rights attestation, public-only `SourceResolver` adapters, no DRM/paywall/private-account bypass, takedown process, legal review |
 | AI selects low-quality or out-of-context moments | High | High | Structured output schema, transcript grounding, score and rationale, diversity rules, human review before render |
 | Provider outage or rate limit blocks processing | Medium | High | Retries, fallback provider, queue backpressure, status communication, provider health checks |
 | Rendering cost or latency exceeds plan economics | Medium | High | Credit caps, clip export caps, preview limits, cost telemetry, model routing, managed render burst capacity |

@@ -124,10 +124,8 @@ export async function POST(req: Request) {
           return apiError(
             400,
             "UNSUPPORTED_LINK_PAGE",
-            result.platform
-              ? `That looks like a ${result.platform} page link, not a direct media file.`
-              : "That looks like a webpage link, not a direct media file.",
-            "Paste a direct link to the media file. Platform webpage links are not supported for link uploads.",
+            "That looks like a webpage link, not a direct media file.",
+            "Paste a direct link to a media file (MP4, MOV, WebM, MP3, WAV, M4A, AAC) or a public social media video/audio link.",
             correlationId
           );
         case "UNSUPPORTED_LINK_TYPE":

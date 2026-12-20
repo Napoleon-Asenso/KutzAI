@@ -22,7 +22,7 @@ If these sources conflict, stop and ask. Do not invent a provider behavior or a 
 
 ## Workflow
 
-1. Classify the source as media URL, article URL, video upload, audio upload, or document.
+1. Classify the source as social/media URL, article URL, video upload, audio upload, or document.
 2. Run preflight: plan, credits, source duration, upload size, rights attestation, moderation, and SSRF checks.
 3. Create the project, job, asset placeholders, and credit hold in one transaction.
 4. Return the project or job ID immediately. Continue asynchronously.
@@ -69,6 +69,7 @@ If these sources conflict, stop and ask. Do not invent a provider behavior or a 
 - ALWAYS include a score from 0 to 100, a rationale, and a transcript quote in every candidate.
 - ALWAYS charge a re-analysis as a new analysis version.
 - ALWAYS hide flagged candidates by default and block their render until review.
+- ALWAYS resolve public social media video/audio links (YouTube, TikTok, Instagram, Facebook, X, LinkedIn, etc., from any public account without requiring social OAuth) exclusively through `SourceResolver`, while blocking DRM, paywalls, and private/login-gated sources.
 - ALWAYS keep article and blog URLs as text sources. They produce summaries and `.docx` deliverables, never clips.
 - ALWAYS keep document projects text-only. NEVER render clips from a document project.
 - ALWAYS support only timing, hook and copy, captions, framing, pacing, and branding prompt edits.
@@ -99,7 +100,7 @@ If these sources conflict, stop and ask. Do not invent a provider behavior or a 
 - NEVER use a more expensive model than the configured model without approval.
 - NEVER add synthetic AI video, avatars, voice cloning, or text-to-video.
 - NEVER add a browser multi-track NLE, keyframes, or manual tracking.
-- NEVER add direct publishing, publishing schedules, live-stream ingestion, or background music.
+- NEVER add direct publishing, publishing schedules, social OAuth account connections, live-stream ingestion, or background music.
 - NEVER add OCR for scanned PDFs in v1.
 
 ## Latency target
