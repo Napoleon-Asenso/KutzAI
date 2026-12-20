@@ -1,11 +1,8 @@
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import type { AssetsPageData } from "@/server/services/workspace-pages-service";
-import { AssetDropzone } from "./AssetDropzone";
-import { AudioUploadForm } from "./AudioUploadForm";
-import { LinkUploadForm } from "./LinkUploadForm";
+import { UnifiedUploadCard } from "./UnifiedUploadCard";
 import { PendingAssetStatus } from "./PendingAssetStatus";
-import { VideoTusUpload } from "./VideoTusUpload";
 import styles from "./assets-view.module.css";
 
 interface AssetsViewProps {
@@ -51,22 +48,11 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
 
       <div className={styles.uploadRow}>
         <div className={styles.uploadColumn}>
-          <AssetDropzone
+          <UnifiedUploadCard
             maxUploadBytes={maxUploadBytes}
             planName={data.plan.name}
             csrfToken={csrfToken}
           />
-          <AudioUploadForm
-            maxUploadBytes={maxUploadBytes}
-            planName={data.plan.name}
-            csrfToken={csrfToken}
-          />
-          <VideoTusUpload
-            maxUploadBytes={maxUploadBytes}
-            planName={data.plan.name}
-            csrfToken={csrfToken}
-          />
-          <LinkUploadForm csrfToken={csrfToken} />
         </div>
 
         <Card>

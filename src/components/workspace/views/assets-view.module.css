@@ -232,6 +232,36 @@
   gap: var(--semantics-spacing-24);
 }
 
+.uploadTabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-12);
+}
+
+.uploadTabsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--semantics-spacing-8);
+  border-bottom: var(--semantics-spacing-1) solid var(--stroke-subtle);
+  padding-bottom: var(--semantics-spacing-8);
+  margin-bottom: var(--semantics-spacing-16);
+}
+
+.uploadTabTrigger {
+  border-bottom: var(--semantics-spacing-2) solid transparent;
+  padding-bottom: calc(var(--semantics-spacing-8) - var(--semantics-spacing-2));
+}
+
+.uploadTabTriggerActive {
+  border-bottom-color: var(--theme-color-primary);
+}
+
+.uploadTabsContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-16);
+}
+
 @media (max-width: 74.99875rem) {
   .uploadRow,
   .assetGrid {
