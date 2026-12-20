@@ -2,6 +2,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import type { AssetsPageData } from "@/server/services/workspace-pages-service";
 import { AssetDropzone } from "./AssetDropzone";
+import { AudioUploadForm } from "./AudioUploadForm";
+import { LinkUploadForm } from "./LinkUploadForm";
+import { PendingAssetStatus } from "./PendingAssetStatus";
+import { VideoTusUpload } from "./VideoTusUpload";
 import styles from "./assets-view.module.css";
 
 interface AssetsViewProps {
@@ -28,9 +32,9 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
         <div>
           <h1 className={styles.title}>Assets</h1>
           <p className={styles.subtitle}>
-            Videos are stored privately on the fluxAi YouTube channel. Audio is
-            stored privately in object storage and downloaded through signed
-            links. Rendered 9:16 clips, thumbnails, and{" "}
+            Audio uploads go directly to private Cloudflare R2 storage. Video
+            uploads go directly to private Cloudflare Stream storage. Signed
+            links handle downloads. Rendered 9:16 clips, thumbnails, and{" "}
             <code>.docx</code> deliverables follow your{" "}
             {data.plan.retentionDays}-day retention window.
           </p>
@@ -39,18 +43,31 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
         <div className={styles.quotaBox}>
           <span className={styles.quotaLabel}>PLAN UPLOAD LIMIT</span>
           <span className={styles.quotaValue}>
-            Up to {maxUploadLabel} / file ·{" "}
+            Up to {maxUploadLabel} / file{" "}
             {data.plan.maxSourceMinutesPerProject} min max
           </span>
         </div>
       </div>
 
       <div className={styles.uploadRow}>
-        <AssetDropzone
-          maxUploadBytes={maxUploadBytes}
-          planName={data.plan.name}
-          csrfToken={csrfToken}
-        />
+        <div className={styles.uploadColumn}>
+          <AssetDropzone
+            maxUploadBytes={maxUploadBytes}
+            planName={data.plan.name}
+            csrfToken={csrfToken}
+          />
+          <AudioUploadForm
+            maxUploadBytes={maxUploadBytes}
+            planName={data.plan.name}
+            csrfToken={csrfToken}
+          />
+          <VideoTusUpload
+            maxUploadBytes={maxUploadBytes}
+            planName={data.plan.name}
+            csrfToken={csrfToken}
+          />
+          <LinkUploadForm csrfToken={csrfToken} />
+        </div>
 
         <Card>
           <h2 className={styles.filtersTitle}>Filters & View</h2>
@@ -87,8 +104,9 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
               <Badge variant="neutral">{asset.kind}</Badge>
               <p className={styles.quotaValue}>{asset.mimeType}</p>
               <p className={styles.dropDesc}>
-                Status: {asset.status} · {asset.storageProvider}
-                {asset.sizeBytes ? ` · ${formatBytes(asset.sizeBytes)}` : ""}
+                Status: {asset.status}{" "}
+                {asset.storageProvider}
+                {asset.sizeBytes ? ` ${formatBytes(asset.sizeBytes)}` : ""}
               </p>
               {asset.status === "READY" ? (
                 <a
@@ -97,6 +115,12 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
                 >
                   Download
                 </a>
+              ) : null}
+              {asset.status === "PENDING" ? (
+                <PendingAssetStatus
+                  assetId={asset.id}
+                  csrfToken={csrfToken}
+                />
               ) : null}
             </Card>
           ))}

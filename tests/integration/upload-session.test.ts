@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type {
-  ObjectStorage,
-  PresignedUploadRequest,
-  StoredObject,
-} from "../../src/lib/providers/object-storage/object-storage";
+  CloudflareStream,
+  CloudflareStreamCopyRequest,
+  CloudflareStreamDirectUploadRequest,
+  CloudflareStreamDownloadRequest,
+  CloudflareStreamTusUploadRequest,
+  CloudflareStreamVideo,
+} from "../../src/lib/providers/cloudflare-stream/cloudflare-stream";
 
 try {
   process.loadEnvFile(".env");
@@ -17,50 +20,117 @@ const databaseConfigured = Boolean(process.env.DATABASE_URL);
 type PrismaModule = typeof import("../../src/lib/db/prisma");
 type SessionModule = typeof import("../../src/server/services/upload-session-service");
 
-interface FakeStorage {
-  storage: ObjectStorage;
+interface FakeStream {
+  stream: CloudflareStream;
+  directUploadRequests: CloudflareStreamDirectUploadRequest[];
+  copyRequests: CloudflareStreamCopyRequest[];
+  tusUploadRequests: CloudflareStreamTusUploadRequest[];
+  getVideoCalls: string[];
   deleted: string[];
-  setObject: (object: StoredObject | null) => void;
-  presignCalls: PresignedUploadRequest[];
+  setVideo: (uid: string, video: CloudflareStreamVideo | null) => void;
 }
 
-function createFakeStorage(): FakeStorage {
+function makeVideo(
+  uid: string,
+  overrides: Partial<CloudflareStreamVideo> = {}
+): CloudflareStreamVideo {
+  return {
+    uid,
+    durationSeconds: null,
+    sizeBytes: null,
+    statusState: "ready",
+    errorReasonCode: null,
+    errorReasonText: null,
+    percentComplete: null,
+    readyToStream: true,
+    requireSignedURLs: true,
+    customerCode: "testcustomer",
+    creator: null,
+    thumbnailUrl: null,
+    previewUrl: "https://customer-testcustomer.cloudflarestream.com/preview",
+    hlsUrl: "https://customer-testcustomer.cloudflarestream.com/manifest/video.m3u8",
+    dashUrl: null,
+    meta: {},
+    uploadedAt: null,
+    createdAt: null,
+    ...overrides,
+  };
+}
+
+function createFakeStream(): FakeStream {
+  const directUploadRequests: CloudflareStreamDirectUploadRequest[] = [];
+  const copyRequests: CloudflareStreamCopyRequest[] = [];
+  const tusUploadRequests: CloudflareStreamTusUploadRequest[] = [];
+  const getVideoCalls: string[] = [];
   const deleted: string[] = [];
-  const presignCalls: PresignedUploadRequest[] = [];
-  let stored: StoredObject | null = null;
+  const videos = new Map<string, CloudflareStreamVideo | null>();
+  let counter = 0;
 
   return {
+    directUploadRequests,
+    copyRequests,
+    tusUploadRequests,
+    getVideoCalls,
     deleted,
-    presignCalls,
-    setObject: (object) => {
-      stored = object;
+    setVideo: (uid, video) => {
+      videos.set(uid, video);
     },
-    storage: {
-      async createPresignedUpload(request) {
-        presignCalls.push(request);
+    stream: {
+      async createDirectUpload(request) {
+        directUploadRequests.push(request);
+        counter += 1;
+        const uid = `uid-${Date.now()}-${Math.random()
+          .toString(16)
+          .slice(2)}-${counter}`;
         return {
-          url: `https://storage.test/${request.key}?signature=test`,
-          method: "PUT",
-          headers: { "Content-Type": request.contentType },
-          expiresAt: new Date(Date.now() + request.expiresInSeconds * 1000),
+          uid,
+          uploadURL: `https://upload.videodelivery.net/${uid}`,
         };
       },
-      async createSignedDownloadUrl(request) {
-        return `https://storage.test/${request.key}?signature=test`;
+      async copyVideoFromUrl(request) {
+        copyRequests.push(request);
+        counter += 1;
+        const uid = `copy-${Date.now()}-${Math.random()
+          .toString(16)
+          .slice(2)}-${counter}`;
+        const video = makeVideo(uid, {
+          statusState: "downloading",
+          readyToStream: false,
+          meta: request.meta ?? {},
+        });
+        videos.set(uid, video);
+        return video;
       },
-      async statObject() {
-        return stored;
+      async createTusUpload(request) {
+        tusUploadRequests.push(request);
+        counter += 1;
+        const uid = `tus-${Date.now()}-${Math.random()
+          .toString(16)
+          .slice(2)}-${counter}`;
+        return {
+          uid,
+          tusUrl: `https://api.cloudflare.com/client/v4/accounts/test-account/stream/${uid}/tus`,
+        };
       },
-      async deleteObject(key) {
-        deleted.push(key);
+      async getVideo(uid) {
+        getVideoCalls.push(uid);
+        return videos.get(uid) ?? null;
+      },
+      async deleteVideo(uid) {
+        deleted.push(uid);
+        videos.delete(uid);
+      },
+      async createDownloadUrl(request: CloudflareStreamDownloadRequest) {
+        return `https://customer-testcustomer.cloudflarestream.com/${request.uid}/downloads/default.mp4`;
       },
     },
   };
 }
 
 /**
- * Upload sessions must create a tenant-scoped pending row, then only mark it
- * READY after the stored object passes verification.
+ * Direct creator uploads provision a one-time Cloudflare Stream URL and only
+ * persist lightweight metadata: workspace, user, title, type, status, duration,
+ * and the Cloudflare uid. Media bytes go from the browser straight to Cloudflare.
  */
 describe(
   "upload sessions",
@@ -125,16 +195,18 @@ describe(
       await prisma.$disconnect();
     });
 
-    it("creates a pending asset scoped to the workspace", async () => {
-      const fake = createFakeStorage();
+    it("creates a pending asset with a one-time direct upload URL", async () => {
+      const fake = createFakeStream();
       const result = await createUploadSession(
         {
           workspaceId: workspaceA,
+          userId: userIds[0] as string,
           fileName: "Episode 12.mp3",
+          title: "Episode 12",
           mimeType: "audio/mpeg",
           sizeBytes: 2048,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(result.ok, true);
@@ -143,9 +215,26 @@ describe(
       }
 
       assetIds.push(result.data.assetId);
-      assert.equal(result.data.method, "PUT");
-      assert.equal(result.data.headers["Content-Type"], "audio/mpeg");
-      assert.ok(result.data.uploadUrl.startsWith("https://storage.test/"));
+      assert.ok(result.data.uid.startsWith("uid-"));
+      assert.equal(
+        result.data.uploadURL,
+        `https://upload.videodelivery.net/${result.data.uid}`
+      );
+      assert.ok(
+        new Date(result.data.expiresAt).getTime() > Date.now(),
+        "upload URL must expire in the future"
+      );
+
+      assert.equal(fake.directUploadRequests.length, 1);
+      const request = fake.directUploadRequests[0];
+      assert.ok(request);
+      assert.ok(request.maxDurationSeconds >= 1);
+      assert.equal(request.expiry, result.data.expiresAt);
+      assert.equal(request.creator, userIds[0]);
+      assert.equal(request.requireSignedURLs, true);
+      assert.equal(request.meta?.workspaceId, workspaceA);
+      assert.equal(request.meta?.title, "Episode 12");
+      assert.equal(request.meta?.uploadedById, userIds[0]);
 
       const row = await prisma.mediaAsset.findUniqueOrThrow({
         where: { id: result.data.assetId },
@@ -153,6 +242,7 @@ describe(
           workspaceId: true,
           status: true,
           kind: true,
+          storageProvider: true,
           storageKey: true,
           mimeType: true,
           sizeBytes: true,
@@ -163,23 +253,52 @@ describe(
       assert.equal(row.workspaceId, workspaceA);
       assert.equal(row.status, "PENDING");
       assert.equal(row.kind, "SOURCE_AUDIO");
+      assert.equal(row.storageProvider, "cloudflare-stream");
+      assert.equal(row.storageKey, result.data.uid);
       assert.equal(row.mimeType, "audio/mpeg");
       assert.equal(row.sizeBytes?.toString(), "2048");
-      assert.ok(row.storageKey.startsWith(`raw/${workspaceA}/`));
       assert.ok(row.purgeAfter, "raw media must carry a purge deadline");
     });
 
-    it("refuses a file over the plan upload limit", async () => {
-      const fake = createFakeStorage();
+    it("accepts video uploads through the same direct upload flow", async () => {
+      const fake = createFakeStream();
       const result = await createUploadSession(
         {
           workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          fileName: "clip.mp4",
+          mimeType: "video/mp4",
+          sizeBytes: 4096,
+        },
+        { stream: fake.stream }
+      );
+
+      assert.equal(result.ok, true);
+      if (!result.ok) {
+        return;
+      }
+      assetIds.push(result.data.assetId);
+
+      const row = await prisma.mediaAsset.findUniqueOrThrow({
+        where: { id: result.data.assetId },
+        select: { kind: true, storageProvider: true },
+      });
+      assert.equal(row.kind, "SOURCE_VIDEO");
+      assert.equal(row.storageProvider, "cloudflare-stream");
+    });
+
+    it("refuses a file over the plan upload limit without calling Cloudflare", async () => {
+      const fake = createFakeStream();
+      const result = await createUploadSession(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
           fileName: "huge.wav",
           mimeType: "audio/wav",
           // Free allows 2 GiB; this is one byte more.
           sizeBytes: 2_147_483_649,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(result.ok, false);
@@ -187,19 +306,20 @@ describe(
         return;
       }
       assert.equal(result.code, "FILE_TOO_LARGE");
-      assert.equal(fake.presignCalls.length, 0);
+      assert.equal(fake.directUploadRequests.length, 0);
     });
 
-    it("refuses a non-audio file type", async () => {
-      const fake = createFakeStorage();
+    it("refuses an unsupported file type without calling Cloudflare", async () => {
+      const fake = createFakeStream();
       const result = await createUploadSession(
         {
           workspaceId: workspaceA,
-          fileName: "movie.mp4",
-          mimeType: "video/mp4",
+          userId: userIds[0] as string,
+          fileName: "notes.txt",
+          mimeType: "text/plain",
           sizeBytes: 1024,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(result.ok, false);
@@ -207,11 +327,11 @@ describe(
         return;
       }
       assert.equal(result.code, "UNSUPPORTED_FILE_TYPE");
-      assert.equal(fake.presignCalls.length, 0);
+      assert.equal(fake.directUploadRequests.length, 0);
     });
 
     it("refuses a project id outside the workspace", async () => {
-      const fake = createFakeStorage();
+      const fake = createFakeStream();
       const foreignProject = await prisma.project.create({
         data: {
           workspaceId: workspaceB,
@@ -226,12 +346,13 @@ describe(
         const result = await createUploadSession(
           {
             workspaceId: workspaceA,
+            userId: userIds[0] as string,
             projectId: foreignProject.id,
             fileName: "episode.mp3",
             mimeType: "audio/mpeg",
             sizeBytes: 1024,
           },
-          { storage: fake.storage }
+          { stream: fake.stream }
         );
 
         assert.equal(result.ok, false);
@@ -239,22 +360,24 @@ describe(
           return;
         }
         assert.equal(result.code, "PROJECT_NOT_FOUND");
-        assert.equal(fake.presignCalls.length, 0);
+        assert.equal(fake.directUploadRequests.length, 0);
       } finally {
         await prisma.project.delete({ where: { id: foreignProject.id } });
       }
     });
 
-    it("marks the asset ready only after the stored object verifies", async () => {
-      const fake = createFakeStorage();
+    it("saves lightweight metadata once Cloudflare Stream verifies the upload", async () => {
+      const fake = createFakeStream();
       const created = await createUploadSession(
         {
           workspaceId: workspaceA,
+          userId: userIds[0] as string,
           fileName: "verified.mp3",
+          title: "Verified Episode",
           mimeType: "audio/mpeg",
           sizeBytes: 4096,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(created.ok, true);
@@ -263,17 +386,14 @@ describe(
       }
       assetIds.push(created.data.assetId);
 
-      const row = await prisma.mediaAsset.findUniqueOrThrow({
-        where: { id: created.data.assetId },
-        select: { storageKey: true },
-      });
-
-      fake.setObject({
-        key: row.storageKey,
-        sizeBytes: 4096,
-        contentType: "audio/mpeg",
-        etag: "abc123",
-      });
+      fake.setVideo(
+        created.data.uid,
+        makeVideo(created.data.uid, {
+          durationSeconds: 12.5,
+          sizeBytes: 4096,
+          meta: { title: "Verified Episode" },
+        })
+      );
 
       const completed = await completeUpload(
         {
@@ -281,7 +401,7 @@ describe(
           userId: userIds[0] as string,
           assetId: created.data.assetId,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(completed.ok, true);
@@ -291,26 +411,47 @@ describe(
 
       assert.equal(completed.data.asset.status, "READY");
       assert.equal(completed.data.asset.sizeBytes, "4096");
+      assert.equal(completed.data.asset.durationMs, 12_500);
+      assert.equal(completed.data.uid, created.data.uid);
+      assert.ok(completed.data.project);
+      assert.equal(completed.data.project.title, "Verified Episode");
+      assert.equal(completed.data.project.sourceType, "AUDIO");
+      assert.equal(completed.data.project.sourcePlatform, "cloudflare-stream");
+      assert.equal(completed.data.project.durationMs, 12_500);
 
       const stored = await prisma.mediaAsset.findUniqueOrThrow({
         where: { id: created.data.assetId },
-        select: { status: true, sizeBytes: true, checksum: true },
+        select: {
+          status: true,
+          sizeBytes: true,
+          durationMs: true,
+          projectId: true,
+        },
       });
       assert.equal(stored.status, "READY");
       assert.equal(stored.sizeBytes?.toString(), "4096");
-      assert.equal(stored.checksum, "abc123");
+      assert.equal(stored.durationMs, 12_500);
+      assert.equal(stored.projectId, completed.data.project.id);
+
+      const project = await prisma.project.findUniqueOrThrow({
+        where: { id: completed.data.project.id },
+        select: { workspaceId: true, createdById: true },
+      });
+      assert.equal(project.workspaceId, workspaceA);
+      assert.equal(project.createdById, userIds[0]);
     });
 
     it("cannot complete another workspace's asset", async () => {
-      const fake = createFakeStorage();
+      const fake = createFakeStream();
       const created = await createUploadSession(
         {
           workspaceId: workspaceA,
+          userId: userIds[0] as string,
           fileName: "isolated.mp3",
           mimeType: "audio/mpeg",
           sizeBytes: 512,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(created.ok, true);
@@ -318,6 +459,7 @@ describe(
         return;
       }
       assetIds.push(created.data.assetId);
+      fake.setVideo(created.data.uid, makeVideo(created.data.uid));
 
       const stolen = await completeUpload(
         {
@@ -325,7 +467,7 @@ describe(
           userId: userIds[1] as string,
           assetId: created.data.assetId,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(stolen.ok, false);
@@ -333,6 +475,7 @@ describe(
         return;
       }
       assert.equal(stolen.code, "UPLOAD_NOT_FOUND");
+      assert.equal(fake.getVideoCalls.length, 0);
 
       const stored = await prisma.mediaAsset.findUniqueOrThrow({
         where: { id: created.data.assetId },
@@ -341,16 +484,17 @@ describe(
       assert.equal(stored.status, "PENDING");
     });
 
-    it("refuses to complete when no object was stored", async () => {
-      const fake = createFakeStorage();
+    it("refuses to complete when Cloudflare has no video record", async () => {
+      const fake = createFakeStream();
       const created = await createUploadSession(
         {
           workspaceId: workspaceA,
+          userId: userIds[0] as string,
           fileName: "missing.mp3",
           mimeType: "audio/mpeg",
           sizeBytes: 512,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(created.ok, true);
@@ -358,15 +502,15 @@ describe(
         return;
       }
       assetIds.push(created.data.assetId);
+      fake.setVideo(created.data.uid, null);
 
-      fake.setObject(null);
       const result = await completeUpload(
         {
           workspaceId: workspaceA,
           userId: userIds[0] as string,
           assetId: created.data.assetId,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(result.ok, false);
@@ -376,16 +520,17 @@ describe(
       assert.equal(result.code, "UPLOAD_NOT_FOUND");
     });
 
-    it("deletes an object that exceeds the plan limit and marks the asset failed", async () => {
-      const fake = createFakeStorage();
+    it("reports not ready while Cloudflare still awaits the browser upload", async () => {
+      const fake = createFakeStream();
       const created = await createUploadSession(
         {
           workspaceId: workspaceA,
-          fileName: "oversized.mp3",
+          userId: userIds[0] as string,
+          fileName: "waiting.mp3",
           mimeType: "audio/mpeg",
-          sizeBytes: 1024,
+          sizeBytes: 512,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(created.ok, true);
@@ -393,19 +538,56 @@ describe(
         return;
       }
       assetIds.push(created.data.assetId);
+      fake.setVideo(
+        created.data.uid,
+        makeVideo(created.data.uid, {
+          statusState: "pendingupload",
+          readyToStream: false,
+        })
+      );
 
-      const row = await prisma.mediaAsset.findUniqueOrThrow({
-        where: { id: created.data.assetId },
-        select: { storageKey: true },
-      });
+      const result = await completeUpload(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          uid: created.data.uid,
+        },
+        { stream: fake.stream }
+      );
 
-      // The client declared 1 KiB but stored more than the Free plan allows.
-      fake.setObject({
-        key: row.storageKey,
-        sizeBytes: 2_147_483_649,
-        contentType: "audio/mpeg",
-        etag: "oversized",
-      });
+      assert.equal(result.ok, false);
+      if (result.ok) {
+        return;
+      }
+      assert.equal(result.code, "UPLOAD_NOT_READY");
+    });
+
+    it("marks the asset failed when Cloudflare rejects the file", async () => {
+      const fake = createFakeStream();
+      const created = await createUploadSession(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          fileName: "audio-only.mp3",
+          mimeType: "audio/mpeg",
+          sizeBytes: 1024,
+        },
+        { stream: fake.stream }
+      );
+
+      assert.equal(created.ok, true);
+      if (!created.ok) {
+        return;
+      }
+      assetIds.push(created.data.assetId);
+      fake.setVideo(
+        created.data.uid,
+        makeVideo(created.data.uid, {
+          statusState: "error",
+          readyToStream: false,
+          errorReasonCode: "ERR_NON_VIDEO",
+        })
+      );
 
       const result = await completeUpload(
         {
@@ -413,15 +595,14 @@ describe(
           userId: userIds[0] as string,
           assetId: created.data.assetId,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(result.ok, false);
       if (result.ok) {
         return;
       }
-      assert.equal(result.code, "FILE_TOO_LARGE");
-      assert.deepEqual(fake.deleted, [row.storageKey]);
+      assert.equal(result.code, "UPLOAD_VERIFICATION_FAILED");
 
       const stored = await prisma.mediaAsset.findUniqueOrThrow({
         where: { id: created.data.assetId },
@@ -430,16 +611,17 @@ describe(
       assert.equal(stored.status, "FAILED");
     });
 
-    it("rejects an object whose content type does not match", async () => {
-      const fake = createFakeStorage();
+    it("deletes an oversized video and marks the asset failed", async () => {
+      const fake = createFakeStream();
       const created = await createUploadSession(
         {
           workspaceId: workspaceA,
-          fileName: "mismatch.mp3",
-          mimeType: "audio/mpeg",
+          userId: userIds[0] as string,
+          fileName: "oversized.mp4",
+          mimeType: "video/mp4",
           sizeBytes: 1024,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(created.ok, true);
@@ -447,18 +629,13 @@ describe(
         return;
       }
       assetIds.push(created.data.assetId);
-
-      const row = await prisma.mediaAsset.findUniqueOrThrow({
-        where: { id: created.data.assetId },
-        select: { storageKey: true },
-      });
-
-      fake.setObject({
-        key: row.storageKey,
-        sizeBytes: 1024,
-        contentType: "video/mp4",
-        etag: "wrong-type",
-      });
+      fake.setVideo(
+        created.data.uid,
+        makeVideo(created.data.uid, {
+          durationSeconds: 30,
+          sizeBytes: 2_147_483_649,
+        })
+      );
 
       const result = await completeUpload(
         {
@@ -466,26 +643,34 @@ describe(
           userId: userIds[0] as string,
           assetId: created.data.assetId,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(result.ok, false);
       if (result.ok) {
         return;
       }
-      assert.equal(result.code, "UPLOAD_VERIFICATION_FAILED");
+      assert.equal(result.code, "FILE_TOO_LARGE");
+      assert.deepEqual(fake.deleted, [created.data.uid]);
+
+      const stored = await prisma.mediaAsset.findUniqueOrThrow({
+        where: { id: created.data.assetId },
+        select: { status: true },
+      });
+      assert.equal(stored.status, "FAILED");
     });
 
     it("is idempotent when the asset is already ready", async () => {
-      const fake = createFakeStorage();
+      const fake = createFakeStream();
       const created = await createUploadSession(
         {
           workspaceId: workspaceA,
+          userId: userIds[0] as string,
           fileName: "repeat.mp3",
           mimeType: "audio/mpeg",
           sizeBytes: 777,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
 
       assert.equal(created.ok, true);
@@ -493,17 +678,13 @@ describe(
         return;
       }
       assetIds.push(created.data.assetId);
-
-      const row = await prisma.mediaAsset.findUniqueOrThrow({
-        where: { id: created.data.assetId },
-        select: { storageKey: true },
-      });
-      fake.setObject({
-        key: row.storageKey,
-        sizeBytes: 777,
-        contentType: "audio/mpeg",
-        etag: "etag-1",
-      });
+      fake.setVideo(
+        created.data.uid,
+        makeVideo(created.data.uid, {
+          durationSeconds: 7,
+          sizeBytes: 777,
+        })
+      );
 
       const first = await completeUpload(
         {
@@ -511,9 +692,10 @@ describe(
           userId: userIds[0] as string,
           assetId: created.data.assetId,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
       assert.equal(first.ok, true);
+      const callsAfterFirst = fake.getVideoCalls.length;
 
       const second = await completeUpload(
         {
@@ -521,9 +703,10 @@ describe(
           userId: userIds[0] as string,
           assetId: created.data.assetId,
         },
-        { storage: fake.storage }
+        { stream: fake.stream }
       );
       assert.equal(second.ok, true);
+      assert.equal(fake.getVideoCalls.length, callsAfterFirst);
       if (!second.ok) {
         return;
       }

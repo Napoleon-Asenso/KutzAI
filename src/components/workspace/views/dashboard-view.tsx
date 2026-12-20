@@ -11,12 +11,22 @@ interface DashboardViewProps {
   data: DashboardShellDto;
 }
 
+function getFirstName(name: string | null): string {
+  const trimmed = name?.trim() ?? "";
+  if (!trimmed) {
+    return "there";
+  }
+  return trimmed.split(/\s+/)[0] ?? "there";
+}
+
 export function DashboardView({ data }: DashboardViewProps) {
+  const firstName = getFirstName(data.user.name);
+
   return (
     <>
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Dashboard</h1>
+          <h1 className={styles.title}>Hi, {firstName}</h1>
           <p className={styles.subtitle}>
             {data.usage.activeProjectCount} of{" "}
             {data.plan.maxActiveProjects ?? "Unlimited"} active projects used on{" "}

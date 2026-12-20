@@ -16,9 +16,17 @@ import { completeUpload } from "@/server/services/upload-session-service";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const completeSchema = z.object({
-  assetId: z.string().cuid(),
-});
+const completeSchema = z
+  .object({
+    assetId: z.string().cuid().optional(),
+    uid: z.string().min(1).max(64).optional(),
+  })
+  .refine((data) => Boolean(data.assetId || data.uid), {
+    message: "Provide the asset id or Cloudflare Stream uid.",
+  });
+
+const STORAGE_SETUP_ACTION =
+  "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.";
 
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
@@ -71,6 +79,7 @@ export async function POST(req: Request) {
       workspaceId: session.workspaceId,
       userId: session.userId,
       assetId: parsed.data.assetId,
+      uid: parsed.data.uid,
     });
 
     if (!result.ok) {
@@ -81,6 +90,14 @@ export async function POST(req: Request) {
             "UPLOAD_NOT_FOUND",
             "The uploaded file could not be found.",
             "Upload the file again.",
+            correlationId
+          );
+        case "UPLOAD_NOT_READY":
+          return apiError(
+            409,
+            "UPLOAD_NOT_READY",
+            "Cloudflare has not received the file yet.",
+            "Wait a moment, then finish the upload again.",
             correlationId
           );
         case "UPLOAD_ALREADY_COMPLETED":
@@ -99,12 +116,20 @@ export async function POST(req: Request) {
             "Compress the file or upgrade your plan.",
             correlationId
           );
+        case "SOURCE_TOO_LONG":
+          return apiError(
+            422,
+            "SOURCE_TOO_LONG",
+            "That media is longer than your plan allows.",
+            "Trim the source or upgrade your plan.",
+            correlationId
+          );
         case "UPLOAD_VERIFICATION_FAILED":
           return apiError(
             422,
             "UPLOAD_VERIFICATION_FAILED",
-            "The uploaded file did not match the expected type.",
-            "Upload the original file again.",
+            "Cloudflare Stream could not verify that media.",
+            "Use a supported, uncorrupted source. Cloudflare Stream may reject private or audio-only media.",
             correlationId
           );
         case "STORAGE_NOT_CONFIGURED":
@@ -112,7 +137,7 @@ export async function POST(req: Request) {
             500,
             "STORAGE_NOT_CONFIGURED",
             "Uploads are not configured yet.",
-            "Set the S3 environment variables.",
+            STORAGE_SETUP_ACTION,
             correlationId
           );
         default:

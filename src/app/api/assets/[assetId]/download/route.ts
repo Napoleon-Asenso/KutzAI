@@ -9,20 +9,23 @@ import {
 import { AUTH_NEXT_ACTION, apiError } from "@/lib/api/responses";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
+import { DOWNLOAD_EXPIRY_SECONDS } from "@/server/services/upload-session-service";
 import {
-  DOWNLOAD_EXPIRY_SECONDS,
-} from "@/server/services/upload-session-service";
-import {
-  getObjectStorage,
-  ObjectStorageConfigError,
-} from "@/lib/providers/object-storage";
+  getCloudflareStream,
+  CloudflareStreamApiError,
+  CloudflareStreamConfigError,
+} from "@/lib/providers/cloudflare-stream";
+import { getR2Storage } from "@/lib/storage/r2-storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * Signed downloads only. The bucket stays private and the URL expires in 15
- * minutes, per PRD 7.6. Every download is written to the audit log.
+ * Downloads are generated as short-lived signed URLs. The source stays
+ * private and the URL expires in 15 minutes, per PRD 7.6. Every download
+ * is written to the audit log. Cloudflare Stream assets use Stream signed
+ * URLs; R2 assets use presigned GET URLs. No media bytes pass through this
+ * server.
  */
 export async function GET(
   _req: Request,
@@ -62,8 +65,10 @@ export async function GET(
       },
       select: {
         id: true,
+        storageProvider: true,
         storageKey: true,
         mimeType: true,
+        project: { select: { title: true } },
       },
     });
 
@@ -77,12 +82,35 @@ export async function GET(
       );
     }
 
-    const storage = getObjectStorage();
-    const downloadUrl = await storage.createSignedDownloadUrl({
-      key: asset.storageKey,
-      expiresInSeconds: DOWNLOAD_EXPIRY_SECONDS,
-      downloadFileName: downloadNameFor(asset.storageKey),
-    });
+    let downloadUrl: string;
+    let providerLabel: string;
+
+    if (asset.storageProvider === "cloudflare-stream") {
+      const stream = getCloudflareStream();
+      downloadUrl = await stream.createDownloadUrl({
+        uid: asset.storageKey,
+        expiresInSeconds: DOWNLOAD_EXPIRY_SECONDS,
+        fileName: asset.project?.title,
+        audioOnly: asset.mimeType.startsWith("audio/"),
+      });
+      providerLabel = "cloudflare-stream";
+    } else if (asset.storageProvider === "r2") {
+      const r2 = getR2Storage();
+      const presigned = await r2.getPresignedGetUrl(
+        asset.storageKey,
+        DOWNLOAD_EXPIRY_SECONDS
+      );
+      downloadUrl = presigned.downloadUrl;
+      providerLabel = "r2";
+    } else {
+      return apiError(
+        404,
+        "ASSET_NOT_FOUND",
+        "That file is not available through signed downloads.",
+        "Reload the page and try again.",
+        correlationId
+      );
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -91,7 +119,7 @@ export async function GET(
         action: "asset.downloaded",
         targetType: "MediaAsset",
         targetId: asset.id,
-        metadata: { mimeType: asset.mimeType },
+        metadata: { mimeType: asset.mimeType, provider: providerLabel },
       },
     });
 
@@ -101,6 +129,8 @@ export async function GET(
       userId: session.userId,
       action: "assets.download",
       assetId: asset.id,
+      uid: asset.storageKey,
+      provider: providerLabel,
     });
 
     return NextResponse.redirect(downloadUrl, {
@@ -118,12 +148,29 @@ export async function GET(
       );
     }
 
-    if (error instanceof ObjectStorageConfigError) {
+    if (error instanceof CloudflareStreamConfigError) {
       return apiError(
         500,
         "STORAGE_NOT_CONFIGURED",
         "Downloads are not configured yet.",
-        "Set the S3 environment variables.",
+        "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.",
+        correlationId
+      );
+    }
+
+    if (error instanceof CloudflareStreamApiError) {
+      logEvent("warn", "Cloudflare Stream download URL failed", {
+        correlationId,
+        action: "assets.download",
+        errorCode: "DOWNLOAD_FAILED",
+        providerStatus: error.status,
+        providerErrorCode: error.errorCode,
+      });
+      return apiError(
+        error.status === 404 ? 404 : 502,
+        "DOWNLOAD_FAILED",
+        "Could not prepare the download.",
+        "Wait for processing to finish or try again in a moment.",
         correlationId
       );
     }
@@ -143,10 +190,4 @@ export async function GET(
       correlationId
     );
   }
-}
-
-/** Object keys already carry a sanitized file name as their final segment. */
-function downloadNameFor(storageKey: string): string {
-  const last = storageKey.split("/").pop() ?? "";
-  return last || "download";
 }

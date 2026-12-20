@@ -1,26 +1,34 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  buildStorageKey,
   isAudioMimeType,
-  mediaKindForMimeType,
+  isSupportedUploadMimeType,
+  isVideoMimeType,
+  mediaKindForUploadMimeType,
   sanitizeFileName,
 } from "../../src/lib/storage/upload-policy";
+import { MAX_DIRECT_UPLOAD_BYTES } from "../../src/lib/storage/upload-limits";
 
 describe("upload policy", () => {
   describe("sanitizeFileName", () => {
     it("drops directory traversal segments", () => {
       assert.equal(sanitizeFileName("../../etc/passwd"), "passwd");
-      assert.equal(sanitizeFileName("..\\..\\windows\\system32\\cmd.exe"), "cmd.exe");
+      assert.equal(
+        sanitizeFileName("..\\..\\windows\\system32\\cmd.exe"),
+        "cmd.exe"
+      );
       assert.equal(sanitizeFileName("/var/tmp/episode.mp3"), "episode.mp3");
     });
 
     it("removes control characters and reserved symbols", () => {
       assert.equal(sanitizeFileName("bad\u0000name.mp3"), "badname.mp3");
-      assert.equal(sanitizeFileName('a<b>c:d"e|f?g*h.mp3'), "abcdefgh.mp3");
+      assert.equal(
+        sanitizeFileName('a<b>c:d"e|f?g*h.mp3'),
+        "abcdefgh.mp3"
+      );
     });
 
-    it("collapses dot runs so the key cannot contain a traversal pair", () => {
+    it("collapses dot runs so the name cannot contain a traversal pair", () => {
       assert.equal(sanitizeFileName("episode...mp3"), "episode.mp3");
     });
 
@@ -38,32 +46,14 @@ describe("upload policy", () => {
     });
 
     it("leaves normal names untouched", () => {
-      assert.equal(sanitizeFileName("Episode 12 - Final.mp3"), "Episode 12 - Final.mp3");
+      assert.equal(
+        sanitizeFileName("Episode 12 - Final.mp3"),
+        "Episode 12 - Final.mp3"
+      );
     });
   });
 
-  describe("buildStorageKey", () => {
-    it("scopes the key to the workspace", () => {
-      const key = buildStorageKey({
-        workspaceId: "ws_alpha",
-        assetId: "upload_1",
-        fileName: "episode.mp3",
-      });
-      assert.equal(key, "raw/ws_alpha/upload_1/episode.mp3");
-    });
-
-    it("cannot escape its workspace prefix through the file name", () => {
-      const key = buildStorageKey({
-        workspaceId: "ws_alpha",
-        assetId: "upload_1",
-        fileName: "../../ws_beta/steal.mp3",
-      });
-      assert.equal(key, "raw/ws_alpha/upload_1/steal.mp3");
-      assert.ok(key.startsWith("raw/ws_alpha/"));
-    });
-  });
-
-  describe("audio MIME handling", () => {
+  describe("MIME handling", () => {
     it("accepts the four supported audio types", () => {
       for (const type of [
         "audio/mpeg",
@@ -72,26 +62,44 @@ describe("upload policy", () => {
         "audio/aac",
       ]) {
         assert.equal(isAudioMimeType(type), true, type);
+        assert.equal(isSupportedUploadMimeType(type), true, type);
       }
     });
 
-    it("rejects video, documents, and unknown types", () => {
+    it("accepts the three supported video types", () => {
+      for (const type of ["video/mp4", "video/quicktime", "video/webm"]) {
+        assert.equal(isVideoMimeType(type), true, type);
+        assert.equal(isSupportedUploadMimeType(type), true, type);
+      }
+    });
+
+    it("rejects documents and unknown types", () => {
       for (const type of [
-        "video/mp4",
         "application/pdf",
         "text/plain",
         "audio/ogg",
+        "video/x-matroska",
         "",
       ]) {
-        assert.equal(isAudioMimeType(type), false, type);
+        assert.equal(isSupportedUploadMimeType(type), false, type);
       }
     });
 
-    it("maps every audio type to SOURCE_AUDIO", () => {
-      assert.equal(mediaKindForMimeType("audio/mpeg"), "SOURCE_AUDIO");
-      assert.equal(mediaKindForMimeType("audio/wav"), "SOURCE_AUDIO");
-      assert.equal(mediaKindForMimeType("audio/mp4"), "SOURCE_AUDIO");
-      assert.equal(mediaKindForMimeType("audio/aac"), "SOURCE_AUDIO");
+    it("maps audio to SOURCE_AUDIO and video to SOURCE_VIDEO", () => {
+      assert.equal(mediaKindForUploadMimeType("audio/mpeg"), "SOURCE_AUDIO");
+      assert.equal(mediaKindForUploadMimeType("audio/wav"), "SOURCE_AUDIO");
+      assert.equal(mediaKindForUploadMimeType("audio/mp4"), "SOURCE_AUDIO");
+      assert.equal(mediaKindForUploadMimeType("audio/aac"), "SOURCE_AUDIO");
+      assert.equal(mediaKindForUploadMimeType("video/mp4"), "SOURCE_VIDEO");
+      assert.equal(
+        mediaKindForUploadMimeType("video/quicktime"),
+        "SOURCE_VIDEO"
+      );
+      assert.equal(mediaKindForUploadMimeType("video/webm"), "SOURCE_VIDEO");
     });
+  });
+
+  it("keeps the Cloudflare basic direct upload cap at 200 MB", () => {
+    assert.equal(MAX_DIRECT_UPLOAD_BYTES, 200 * 1024 * 1024);
   });
 });

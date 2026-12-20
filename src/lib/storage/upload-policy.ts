@@ -2,9 +2,8 @@ import "server-only";
 import { MediaKind } from "@prisma/client";
 
 /**
- * Audio formats that may be stored through the ObjectStorage boundary. Video
- * still goes to the fluxAi YouTube channel, which keeps the existing upload
- * path working while audio moves to private object storage.
+ * Audio formats accepted by the upload flow. Files are sent directly from the
+ * browser to Cloudflare Stream and only metadata is written to the database.
  */
 export const AUDIO_MIME_TYPES = [
   "audio/mpeg",
@@ -13,30 +12,39 @@ export const AUDIO_MIME_TYPES = [
   "audio/aac",
 ] as const;
 
+export const VIDEO_MIME_TYPES = [
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+] as const;
+
+export const UPLOAD_MIME_TYPES = [
+  ...AUDIO_MIME_TYPES,
+  ...VIDEO_MIME_TYPES,
+] as const;
+
 export type AudioMimeType = (typeof AUDIO_MIME_TYPES)[number];
+export type VideoMimeType = (typeof VIDEO_MIME_TYPES)[number];
+export type UploadMimeType = (typeof UPLOAD_MIME_TYPES)[number];
 
 export function isAudioMimeType(value: string): value is AudioMimeType {
   return (AUDIO_MIME_TYPES as readonly string[]).includes(value);
 }
 
-/**
- * Presigned uploads are scoped to a workspace by key prefix, so two tenants can
- * never collide and a leaked key is obvious in the storage console.
- */
-export function buildStorageKey(input: {
-  workspaceId: string;
-  assetId: string;
-  fileName: string;
-}): string {
-  return `raw/${input.workspaceId}/${input.assetId}/${sanitizeFileName(
-    input.fileName
-  )}`;
+export function isVideoMimeType(value: string): value is VideoMimeType {
+  return (VIDEO_MIME_TYPES as readonly string[]).includes(value);
+}
+
+export function isSupportedUploadMimeType(
+  value: string
+): value is UploadMimeType {
+  return (UPLOAD_MIME_TYPES as readonly string[]).includes(value);
 }
 
 /**
- * Reduce a user-supplied name to something safe for an object key. Path
- * separators, control characters, and traversal segments are removed rather
- * than escaped so the result is readable in the storage console.
+ * Reduce a user-supplied name to something safe for provider metadata and
+ * titles. Path separators, control characters, and traversal segments are
+ * removed rather than escaped so the result stays readable.
  */
 export function sanitizeFileName(fileName: string): string {
   const base = fileName.split(/[\\/]/).pop() ?? "";
@@ -64,18 +72,16 @@ export function sanitizeFileName(fileName: string): string {
   return cleaned.slice(0, 120 - extension.length) + extension;
 }
 
-export function mediaKindForMimeType(mimeType: AudioMimeType): MediaKind {
-  // Exhaustive on the audio union: every allowed audio type is a source audio
-  // asset. Documents get their own policy when that flow is built.
-  switch (mimeType) {
-    case "audio/mpeg":
-    case "audio/wav":
-    case "audio/mp4":
-    case "audio/aac":
-      return MediaKind.SOURCE_AUDIO;
-    default: {
-      const unreachable: never = mimeType;
-      return unreachable;
-    }
+export function mediaKindForUploadMimeType(
+  mimeType: UploadMimeType
+): MediaKind {
+  if (isAudioMimeType(mimeType)) {
+    return MediaKind.SOURCE_AUDIO;
   }
+  if (isVideoMimeType(mimeType)) {
+    return MediaKind.SOURCE_VIDEO;
+  }
+
+  const unreachable: never = mimeType;
+  return unreachable;
 }

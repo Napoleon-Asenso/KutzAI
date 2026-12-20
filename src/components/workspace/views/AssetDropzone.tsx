@@ -40,6 +40,8 @@ interface AssetDropzoneProps {
   onAssetUploaded?: (asset: UploadedAsset) => void;
 }
 
+const MAX_DIRECT_UPLOAD_BYTES = 200 * 1024 * 1024;
+
 const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "webm"]);
 const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "m4a", "aac"]);
 
@@ -116,19 +118,35 @@ export function AssetDropzone({
     }
   }
 
-  function validateFile(file: File): { ok: true; mimeType: string } | { ok: false; message: string } {
+  function validateFile(
+    file: File
+  ): { ok: true; mimeType: string } | { ok: false; message: string } {
     const ext = getFileExtension(file.name);
     if (!ext) {
       return {
         ok: false,
-        message: `Unsupported file “${file.name}”. Allowed: MP4, MOV, WebM video; MP3, WAV, M4A, AAC audio.`,
+        message: `Unsupported file "${file.name}". Allowed: MP4, MOV, WebM video (≤200 MB). For audio or larger videos, use the dedicated upload forms above.`,
       };
     }
 
-    if (!VIDEO_EXTENSIONS.has(ext) && !AUDIO_EXTENSIONS.has(ext)) {
+    if (AUDIO_EXTENSIONS.has(ext)) {
       return {
         ok: false,
-        message: `Unsupported file type ".${ext}". Allowed: MP4, MOV, WebM video; MP3, WAV, M4A, AAC audio.`,
+        message: `Audio files (".${ext}") are not accepted here. Use the "Upload audio to R2" form above.`,
+      };
+    }
+
+    if (!VIDEO_EXTENSIONS.has(ext)) {
+      return {
+        ok: false,
+        message: `Unsupported file type ".${ext}". Allowed: MP4, MOV, WebM video (≤200 MB).`,
+      };
+    }
+
+    if (file.size > MAX_DIRECT_UPLOAD_BYTES) {
+      return {
+        ok: false,
+        message: `Video "${file.name}" is larger than 200 MB. Use the "Upload large video via tus" form above for resumable uploads.`,
       };
     }
 
@@ -151,7 +169,6 @@ export function AssetDropzone({
       return;
     }
 
-    const isVideo = VIDEO_EXTENSIONS.has(getFileExtension(file.name) ?? "");
     const mimeType = validation.mimeType;
 
     setUploadError(null);
@@ -160,11 +177,7 @@ export function AssetDropzone({
     setUploadProgress((prev) => ({ ...prev, [fileId]: 0 }));
 
     try {
-      if (isVideo) {
-        await uploadVideoToYouTube(file, fileId, mimeType);
-      } else {
-        await uploadAudioToStorage(file, fileId, mimeType);
-      }
+      await uploadFileToCloudflareStream(file, fileId, mimeType);
     } catch (error) {
       setUploadError(
         error instanceof Error ? error.message : "Upload failed."
@@ -179,119 +192,13 @@ export function AssetDropzone({
     }
   }
 
-  async function uploadVideoToYouTube(
+  async function uploadFileToCloudflareStream(
     file: File,
     fileId: string,
     mimeType: string
   ) {
-    // Step 1: Initiate YouTube resumable upload → get session URL
-    setUploadProgress((prev) => ({ ...prev, [fileId]: 10 }));
-
-    const initiateResponse = await fetchWithCsrf(
-      csrfToken,
-      "/api/uploads/youtube/initiate",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          fileName: file.name,
-          mimeType,
-          fileSize: file.size,
-        }),
-      }
-    );
-
-    if (!initiateResponse.ok) {
-      const errorBody = await initiateResponse.json().catch(() => ({}));
-      throw new Error(
-        errorBody.error?.message || "Failed to start YouTube upload."
-      );
-    }
-
-    const initiateData = await initiateResponse.json();
-    const { uploadUrl } = initiateData.data;
-
-    // Step 2: Upload video bytes directly to YouTube
-    setUploadProgress((prev) => ({ ...prev, [fileId]: 50 }));
-
-    const uploadResponse = await fetch(uploadUrl, {
-      method: "PUT",
-      body: file,
-      headers: {
-        "Content-Type": mimeType,
-      },
-    });
-
-    if (!uploadResponse.ok) {
-      throw new Error("Upload to YouTube failed.");
-    }
-
-    const uploadBody = await uploadResponse.json();
-    const videoId = uploadBody.id;
-
-    if (!videoId) {
-      throw new Error("YouTube did not return a video ID.");
-    }
-
-    setUploadProgress((prev) => ({ ...prev, [fileId]: 90 }));
-
-    // Step 3: Register the YouTube video ID (creates project reference, no MediaAsset row)
-    const registerResponse = await fetchWithCsrf(
-      csrfToken,
-      "/api/uploads/youtube/complete",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          videoId,
-          fileName: file.name,
-          mimeType,
-          fileSize: file.size,
-        }),
-      }
-    );
-
-    if (!registerResponse.ok) {
-      const errorBody = await registerResponse.json().catch(() => ({}));
-      throw new Error(
-        errorBody.error?.message || "Failed to register YouTube upload."
-      );
-    }
-
-    const registerData = await registerResponse.json();
-    const saved = registerData.data.asset;
-    const asset: UploadedAsset = {
-      id: saved.id,
-      kind: saved.kind,
-      status: saved.status,
-      mimeType: saved.mimeType,
-      sizeBytes: saved.sizeBytes,
-      sourceUrl: registerData.data.sourceUrl,
-      sourcePlatform: "youtube",
-      createdAt: saved.createdAt,
-    };
-
-    setUploadProgress((prev) => ({ ...prev, [fileId]: 100 }));
-    setUploadProgress((prev) => {
-      const next = { ...prev };
-      delete next[fileId];
-      return next;
-    });
-    setIsUploading(false);
-    onAssetUploaded?.(asset);
-    router.refresh();
-  }
-
-  async function uploadAudioToStorage(
-    file: File,
-    fileId: string,
-    mimeType: string
-  ) {
-    // Step 1: Ask the server for a presigned PUT and a pending asset row.
+    // Step 1: Ask our server for a one-time Cloudflare Stream upload URL.
+    // Only metadata touches our server; the API token stays server-side.
     setUploadProgress((prev) => ({ ...prev, [fileId]: 10 }));
 
     const presignResponse = await fetchWithCsrf(
@@ -304,6 +211,7 @@ export function AssetDropzone({
         },
         body: JSON.stringify({
           fileName: file.name,
+          title: file.name,
           mimeType,
           fileSize: file.size,
         }),
@@ -318,23 +226,27 @@ export function AssetDropzone({
     }
 
     const presignData = await presignResponse.json();
-    const { assetId, uploadUrl, headers } = presignData.data;
+    const { assetId, uid, uploadURL } = presignData.data;
 
-    // Step 2: Send the bytes straight to object storage. The file never passes
-    // through the Next.js server.
+    // Step 2: Send the file bytes straight to Cloudflare Stream. The file never
+    // passes through the Next.js server or the database.
     setUploadProgress((prev) => ({ ...prev, [fileId]: 35 }));
 
-    const putResponse = await fetch(uploadUrl, {
-      method: "PUT",
-      body: file,
-      headers,
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const uploadResponse = await fetch(uploadURL, {
+      method: "POST",
+      body: formData,
     });
 
-    if (!putResponse.ok) {
-      throw new Error("Upload to storage failed. Check the bucket CORS policy.");
+    if (!uploadResponse.ok) {
+      throw new Error(
+        "Upload to Cloudflare Stream failed. Check the file size and try again."
+      );
     }
 
-    // Step 3: Ask the server to verify the object and mark it ready.
+    // Step 3: Ask the server to save the lightweight metadata record.
     setUploadProgress((prev) => ({ ...prev, [fileId]: 85 }));
 
     const completeResponse = await fetchWithCsrf(
@@ -345,7 +257,7 @@ export function AssetDropzone({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ assetId }),
+        body: JSON.stringify({ assetId, uid }),
       }
     );
 
@@ -409,10 +321,10 @@ export function AssetDropzone({
       )}
 
       <p className={styles.dropDesc}>
-        Click or drag files to upload. Videos go privately to the fluxAi
-        YouTube channel, audio goes to private object storage. Supports MP4,
-        MOV, WebM video; MP3, WAV, M4A, AAC audio up to {maxUploadLabel} per
-        file on {planName}.
+        Click or drag video files to upload. Files go directly and privately to
+        Cloudflare Stream. Supports MP4, MOV, WebM video up to 200 MB per file
+        on {planName}. For audio or larger videos, use the dedicated upload
+        forms above.
       </p>
 
       {isUploading && (
@@ -430,7 +342,7 @@ export function AssetDropzone({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".mp4,.mov,.webm,.mp3,.wav,.m4a,.aac"
+        accept=".mp4,.mov,.webm"
         onChange={(e) => handleFileSelect(e.target.files)}
         aria-hidden="true"
         style={{ display: "none" }}

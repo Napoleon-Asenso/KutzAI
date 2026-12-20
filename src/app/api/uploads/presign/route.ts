@@ -18,13 +18,14 @@ export const runtime = "nodejs";
 
 const presignSchema = z.object({
   fileName: z.string().min(1).max(255),
+  title: z.string().min(1).max(255).optional(),
   mimeType: z.string().min(1).max(100),
   fileSize: z.number().int().positive(),
   projectId: z.string().cuid().optional(),
 });
 
 const STORAGE_SETUP_ACTION =
-  "Set S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY.";
+  "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.";
 
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
@@ -75,8 +76,10 @@ export async function POST(req: Request) {
 
     const result = await createUploadSession({
       workspaceId: session.workspaceId,
+      userId: session.userId,
       projectId: parsed.data.projectId,
       fileName: parsed.data.fileName,
+      title: parsed.data.title,
       mimeType: parsed.data.mimeType,
       sizeBytes: parsed.data.fileSize,
     });
@@ -88,7 +91,7 @@ export async function POST(req: Request) {
             400,
             "UNSUPPORTED_FILE_TYPE",
             "That file type cannot be uploaded here.",
-            "Use MP3, WAV, M4A, or AAC audio.",
+            "Use MP4, MOV, WebM, MP3, WAV, M4A, or AAC files.",
             correlationId
           );
         case "FILE_TOO_LARGE":

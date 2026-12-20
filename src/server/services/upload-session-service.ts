@@ -1,18 +1,23 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
-import { MediaStatus, type MediaKind } from "@prisma/client";
+import {
+  MediaStatus,
+  ProjectStatus,
+  SourceType,
+  type MediaKind,
+} from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { getServerEnv } from "@/lib/config/env";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { getCurrentPlanForWorkspace } from "@/lib/plans/current-plan";
 import {
-  getObjectStorage,
-  ObjectStorageConfigError,
-  type ObjectStorage,
-} from "@/lib/providers/object-storage";
+  getCloudflareStream,
+  CloudflareStreamConfigError,
+  type CloudflareStream,
+} from "@/lib/providers/cloudflare-stream";
 import {
-  buildStorageKey,
-  isAudioMimeType,
-  mediaKindForMimeType,
+  isSupportedUploadMimeType,
+  mediaKindForUploadMimeType,
+  sanitizeFileName,
 } from "@/lib/storage/upload-policy";
 
 /** Upload URLs are short-lived; a stalled browser must request a new one. */
@@ -26,6 +31,11 @@ export const DOWNLOAD_EXPIRY_SECONDS = 15 * 60;
 /** Raw source media must be gone within 24 hours even if no job runs. */
 export const RAW_MEDIA_PURGE_HOURS = 24;
 
+/** Cloudflare Stream caps direct creator uploads at 10 hours. */
+const MAX_CLOUDFLARE_DURATION_SECONDS = 36_000;
+
+const CLOUDFLARE_STREAM_PROVIDER = "cloudflare-stream";
+
 export interface UploadSessionAssetDto {
   id: string;
   workspaceId: string;
@@ -35,6 +45,18 @@ export interface UploadSessionAssetDto {
   storageProvider: string;
   mimeType: string;
   sizeBytes: string | null;
+  durationMs: number | null;
+  createdAt: string;
+}
+
+export interface UploadSessionProjectDto {
+  id: string;
+  title: string;
+  sourceType: string;
+  status: string;
+  sourceUrl: string | null;
+  sourcePlatform: string | null;
+  durationMs: number | null;
   createdAt: string;
 }
 
@@ -45,8 +67,12 @@ export type UploadSessionErrorCode =
   | "STORAGE_NOT_CONFIGURED"
   | "UPLOAD_SESSION_FAILED"
   | "UPLOAD_NOT_FOUND"
+  | "UPLOAD_NOT_READY"
   | "UPLOAD_ALREADY_COMPLETED"
-  | "UPLOAD_VERIFICATION_FAILED";
+  | "UPLOAD_VERIFICATION_FAILED"
+  | "FILE_TOO_LARGE"
+  | "SOURCE_TOO_LONG"
+  | "UPLOAD_COMPLETE_FAILED";
 
 export type UploadSessionResult<T> =
   | { ok: true; data: T }
@@ -54,50 +80,108 @@ export type UploadSessionResult<T> =
 
 export interface CreatedUploadSession {
   assetId: string;
-  uploadUrl: string;
-  method: "PUT";
-  headers: Record<string, string>;
+  uid: string;
+  uploadURL: string;
   expiresAt: string;
 }
 
 export interface CompleteUploadResult {
   asset: UploadSessionAssetDto;
+  project: UploadSessionProjectDto | null;
   sourceUrl: string | null;
+  uid: string;
 }
 
 interface CreateUploadSessionInput {
   workspaceId: string;
+  userId: string;
   projectId?: string;
   fileName: string;
+  title?: string;
   mimeType: string;
   sizeBytes: number;
 }
 
-interface UploadSessionDeps {
-  storage: ObjectStorage;
+interface CompleteUploadInput {
+  workspaceId: string;
+  userId: string;
+  assetId?: string;
+  uid?: string;
 }
 
-async function resolveStorage(
+interface UploadSessionDeps {
+  stream: CloudflareStream;
+}
+
+async function resolveStream(
   deps?: Partial<UploadSessionDeps>
-): Promise<ObjectStorage | null> {
-  if (deps?.storage) {
-    return deps.storage;
+): Promise<CloudflareStream | null> {
+  if (deps?.stream) {
+    return deps.stream;
   }
 
   try {
-    return getObjectStorage();
+    return getCloudflareStream();
   } catch (error) {
-    if (error instanceof ObjectStorageConfigError) {
+    if (error instanceof CloudflareStreamConfigError) {
       return null;
     }
     throw error;
   }
 }
 
+function buildAllowedOrigins(): string[] | undefined {
+  try {
+    const url = new URL(getServerEnv().APP_URL);
+    return url.host ? [url.host] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function metaString(
+  meta: Record<string, unknown>,
+  key: string
+): string | null {
+  const value = meta[key];
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+  return null;
+}
+
+async function markUploadFailed(
+  asset: { id: string; workspaceId: string; projectId: string | null },
+  errorCode: string
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.mediaAsset.updateMany({
+      where: {
+        id: asset.id,
+        workspaceId: asset.workspaceId,
+        status: MediaStatus.PENDING,
+      },
+      data: { status: MediaStatus.FAILED },
+    });
+    if (asset.projectId) {
+      await tx.project.updateMany({
+        where: { id: asset.projectId, workspaceId: asset.workspaceId },
+        data: { status: ProjectStatus.FAILED, errorCode },
+      });
+    }
+  });
+}
+
 /**
- * Create a pending asset row and a presigned PUT so the browser uploads
- * straight to object storage. The file never passes through the Next.js
- * server, which is the FR-023 requirement.
+ * Create a Cloudflare Stream direct creator upload URL and a pending asset row.
+ * The browser uploads the file straight to Cloudflare, so no audio/video bytes
+ * pass through the Next.js server or the database.
  */
 export async function createUploadSession(
   input: CreateUploadSessionInput,
@@ -105,13 +189,13 @@ export async function createUploadSession(
 ): Promise<UploadSessionResult<CreatedUploadSession>> {
   const correlationId = createCorrelationId();
 
-  if (!isAudioMimeType(input.mimeType)) {
+  if (!isSupportedUploadMimeType(input.mimeType)) {
     return { ok: false, code: "UNSUPPORTED_FILE_TYPE", correlationId };
   }
 
-  const storage = await resolveStorage(deps);
-  if (!storage) {
-    logEvent("error", "Object storage is not configured", {
+  const stream = await resolveStream(deps);
+  if (!stream) {
+    logEvent("error", "Cloudflare Stream is not configured", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.presign",
@@ -121,7 +205,8 @@ export async function createUploadSession(
   }
 
   const plan = await getCurrentPlanForWorkspace(input.workspaceId);
-  if (BigInt(input.sizeBytes) > BigInt(plan.maxUploadBytes)) {
+  const planUploadLimit = BigInt(plan.maxUploadBytes);
+  if (BigInt(input.sizeBytes) > planUploadLimit) {
     return { ok: false, code: "FILE_TOO_LARGE", correlationId };
   }
 
@@ -138,22 +223,36 @@ export async function createUploadSession(
     }
   }
 
-  const uploadId = randomUUID();
-  const storageKey = buildStorageKey({
+  const maxDurationSeconds = Math.min(
+    MAX_CLOUDFLARE_DURATION_SECONDS,
+    Math.max(1, Math.round(plan.maxSourceMinutesPerProject * 60))
+  );
+  const expiresAt = new Date(
+    Date.now() + PRESIGN_EXPIRY_SECONDS * 1000
+  ).toISOString();
+  const title = (input.title?.trim() || input.fileName).slice(0, 200);
+  const meta: Record<string, string> = {
+    name: sanitizeFileName(input.fileName),
+    title,
+    mimeType: input.mimeType,
     workspaceId: input.workspaceId,
-    assetId: uploadId,
-    fileName: input.fileName,
-  });
+    uploadedById: input.userId,
+  };
+  if (input.projectId) {
+    meta.projectId = input.projectId;
+  }
 
   try {
-    const presigned = await storage.createPresignedUpload({
-      key: storageKey,
-      contentType: input.mimeType,
-      contentLength: input.sizeBytes,
-      expiresInSeconds: PRESIGN_EXPIRY_SECONDS,
+    const directUpload = await stream.createDirectUpload({
+      maxDurationSeconds,
+      expiry: expiresAt,
+      allowedOrigins: buildAllowedOrigins(),
+      creator: input.userId,
+      meta,
+      requireSignedURLs: true,
     });
 
-    const kind: MediaKind = mediaKindForMimeType(input.mimeType);
+    const kind: MediaKind = mediaKindForUploadMimeType(input.mimeType);
     const purgeAfter = new Date(
       Date.now() + RAW_MEDIA_PURGE_HOURS * 60 * 60 * 1000
     );
@@ -164,8 +263,8 @@ export async function createUploadSession(
         projectId: input.projectId ?? null,
         kind,
         status: MediaStatus.PENDING,
-        storageProvider: "s3",
-        storageKey,
+        storageProvider: CLOUDFLARE_STREAM_PROVIDER,
+        storageKey: directUpload.uid,
         mimeType: input.mimeType,
         sizeBytes: BigInt(input.sizeBytes),
         purgeAfter,
@@ -173,12 +272,13 @@ export async function createUploadSession(
       select: { id: true },
     });
 
-    logEvent("info", "Upload session created", {
+    logEvent("info", "Cloudflare Stream direct upload created", {
       correlationId,
       workspaceId: input.workspaceId,
+      userId: input.userId,
       action: "uploads.presign",
       assetId: asset.id,
-      storageKey,
+      uid: directUpload.uid,
       mimeType: input.mimeType,
       sizeBytes: input.sizeBytes,
     });
@@ -187,10 +287,9 @@ export async function createUploadSession(
       ok: true,
       data: {
         assetId: asset.id,
-        uploadUrl: presigned.url,
-        method: presigned.method,
-        headers: presigned.headers,
-        expiresAt: presigned.expiresAt.toISOString(),
+        uid: directUpload.uid,
+        uploadURL: directUpload.uploadURL,
+        expiresAt,
       },
     };
   } catch (error) {
@@ -206,24 +305,32 @@ export async function createUploadSession(
 }
 
 /**
- * Verify the object that landed in storage and flip the asset to READY. The
- * size is re-checked here because a client can declare one size and send
- * another; the object is deleted when it violates the plan limit.
+ * Read the processed Cloudflare Stream metadata and persist only the lightweight
+ * asset/project rows. No binary media is ever written to PostgreSQL.
  */
 export async function completeUpload(
-  input: { workspaceId: string; userId: string; assetId: string },
+  input: CompleteUploadInput,
   deps?: Partial<UploadSessionDeps>
 ): Promise<UploadSessionResult<CompleteUploadResult>> {
   const correlationId = createCorrelationId();
 
-  const storage = await resolveStorage(deps);
-  if (!storage) {
+  if (!input.assetId && !input.uid) {
+    return { ok: false, code: "UPLOAD_NOT_FOUND", correlationId };
+  }
+
+  const stream = await resolveStream(deps);
+  if (!stream) {
     return { ok: false, code: "STORAGE_NOT_CONFIGURED", correlationId };
   }
 
   // workspaceId in the filter makes cross-workspace ids fail closed.
   const asset = await prisma.mediaAsset.findFirst({
-    where: { id: input.assetId, workspaceId: input.workspaceId },
+    where: {
+      workspaceId: input.workspaceId,
+      storageProvider: CLOUDFLARE_STREAM_PROVIDER,
+      ...(input.assetId ? { id: input.assetId } : {}),
+      ...(input.uid ? { storageKey: input.uid } : {}),
+    },
     select: {
       id: true,
       workspaceId: true,
@@ -233,6 +340,7 @@ export async function completeUpload(
       storageKey: true,
       mimeType: true,
       sizeBytes: true,
+      durationMs: true,
     },
   });
 
@@ -241,11 +349,19 @@ export async function completeUpload(
   }
 
   if (asset.status === MediaStatus.READY) {
+    const [assetDto, projectDto] = await Promise.all([
+      toAssetDto(asset.id, input.workspaceId),
+      asset.projectId
+        ? toProjectDto(asset.projectId, input.workspaceId)
+        : Promise.resolve(null),
+    ]);
     return {
       ok: true,
       data: {
-        asset: await toAssetDto(asset.id, input.workspaceId),
-        sourceUrl: null,
+        asset: assetDto,
+        project: projectDto,
+        sourceUrl: projectDto?.sourceUrl ?? null,
+        uid: asset.storageKey,
       },
     };
   }
@@ -254,91 +370,345 @@ export async function completeUpload(
     return { ok: false, code: "UPLOAD_ALREADY_COMPLETED", correlationId };
   }
 
-  const stored = await storage.statObject(asset.storageKey);
-  if (!stored) {
-    logEvent("warn", "Upload verification found no stored object", {
+  let video = await stream.getVideo(asset.storageKey);
+  // If the browser already uploaded, Cloudflare may still be probing the file.
+  // Wait briefly for duration/readiness before giving up on the upload.
+  for (
+    let attempt = 0;
+    attempt < 2 && video?.statusState === "pendingupload";
+    attempt += 1
+  ) {
+    await sleep(400 * (attempt + 1));
+    video = await stream.getVideo(asset.storageKey);
+  }
+  const processingStates = new Set(["downloading", "queued", "inprogress"]);
+  for (
+    let attempt = 0;
+    attempt < 4 && video && processingStates.has(video.statusState);
+    attempt += 1
+  ) {
+    await sleep(500 * (attempt + 1));
+    video = await stream.getVideo(asset.storageKey);
+  }
+
+  if (!video) {
+    logEvent("warn", "Cloudflare Stream video was not found", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.complete",
       assetId: asset.id,
+      uid: asset.storageKey,
     });
     return { ok: false, code: "UPLOAD_NOT_FOUND", correlationId };
   }
 
-  const plan = await getCurrentPlanForWorkspace(input.workspaceId);
-  const actualSize = BigInt(stored.sizeBytes);
-
-  if (actualSize > BigInt(plan.maxUploadBytes) || stored.sizeBytes <= 0) {
-    await storage.deleteObject(asset.storageKey).catch((error: unknown) => {
-      logEvent("error", "Could not delete oversized upload", {
-        correlationId,
-        workspaceId: input.workspaceId,
-        action: "uploads.complete",
-        assetId: asset.id,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-    });
-
-    await prisma.mediaAsset.update({
-      where: { id: asset.id },
-      data: { status: MediaStatus.FAILED },
-    });
-
-    logEvent("warn", "Upload rejected after verification", {
+  if (video.statusState === "error") {
+    await markUploadFailed(asset, "UPLOAD_VERIFICATION_FAILED");
+    logEvent("warn", "Cloudflare Stream rejected the upload", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.complete",
       assetId: asset.id,
+      uid: asset.storageKey,
+      errorCode: video.errorReasonCode ?? "STREAM_PROCESSING_ERROR",
+    });
+    return { ok: false, code: "UPLOAD_VERIFICATION_FAILED", correlationId };
+  }
+
+  if (
+    video.statusState === "pendingupload" ||
+    processingStates.has(video.statusState) ||
+    !video.readyToStream
+  ) {
+    return { ok: false, code: "UPLOAD_NOT_READY", correlationId };
+  }
+
+  const plan = await getCurrentPlanForWorkspace(input.workspaceId);
+  const planUploadLimit = BigInt(plan.maxUploadBytes);
+  const actualSize =
+    video.sizeBytes !== null && video.sizeBytes > 0
+      ? BigInt(video.sizeBytes)
+      : asset.sizeBytes;
+  const durationMs =
+    video.durationSeconds !== null
+      ? Math.round(video.durationSeconds * 1000)
+      : null;
+
+  if (actualSize !== null && actualSize > planUploadLimit) {
+    await stream.deleteVideo(asset.storageKey).catch((error: unknown) => {
+      logEvent("error", "Could not delete oversized Cloudflare Stream video", {
+        correlationId,
+        workspaceId: input.workspaceId,
+        action: "uploads.complete",
+        assetId: asset.id,
+        uid: asset.storageKey,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    });
+
+    await markUploadFailed(asset, "FILE_TOO_LARGE");
+
+    logEvent("warn", "Upload rejected after Cloudflare Stream verification", {
+      correlationId,
+      workspaceId: input.workspaceId,
+      action: "uploads.complete",
+      assetId: asset.id,
+      uid: asset.storageKey,
       declaredSize: asset.sizeBytes?.toString() ?? null,
-      actualSize: stored.sizeBytes,
+      actualSize: actualSize.toString(),
       maxUploadBytes: plan.maxUploadBytes,
     });
 
     return { ok: false, code: "FILE_TOO_LARGE", correlationId };
   }
 
-  if (!contentTypeMatches(stored.contentType, asset.mimeType)) {
-    await prisma.mediaAsset.update({
-      where: { id: asset.id },
-      data: { status: MediaStatus.FAILED },
+  const maxDurationMs = plan.maxSourceMinutesPerProject * 60_000;
+  if (durationMs !== null && durationMs > maxDurationMs) {
+    await stream.deleteVideo(asset.storageKey).catch((error: unknown) => {
+      logEvent("error", "Could not delete overlong Cloudflare Stream video", {
+        correlationId,
+        workspaceId: input.workspaceId,
+        action: "uploads.complete",
+        assetId: asset.id,
+        uid: asset.storageKey,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
     });
 
-    logEvent("warn", "Upload content type mismatch", {
+    await markUploadFailed(asset, "SOURCE_TOO_LONG");
+
+    logEvent("warn", "Upload rejected for exceeding plan duration", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.complete",
       assetId: asset.id,
-      expected: asset.mimeType,
-      received: stored.contentType,
+      uid: asset.storageKey,
+      durationMs,
+      maxDurationMs,
     });
 
-    return { ok: false, code: "UPLOAD_VERIFICATION_FAILED", correlationId };
+    return { ok: false, code: "SOURCE_TOO_LONG", correlationId };
   }
 
-  await prisma.mediaAsset.updateMany({
-    where: { id: asset.id, workspaceId: input.workspaceId },
-    data: {
-      status: MediaStatus.READY,
-      sizeBytes: actualSize,
-      checksum: stored.etag,
-    },
-  });
+  const sourceUrl =
+    video.previewUrl ?? video.hlsUrl ?? video.dashUrl ?? null;
+  const title = (
+    metaString(video.meta, "title") ??
+    metaString(video.meta, "name") ??
+    "Untitled upload"
+  ).slice(0, 200);
+  const sourceType =
+    asset.kind === "SOURCE_AUDIO" ? SourceType.AUDIO : SourceType.VIDEO;
 
-  logEvent("info", "Upload completed", {
-    correlationId,
-    workspaceId: input.workspaceId,
-    userId: input.userId,
-    action: "uploads.complete",
-    assetId: asset.id,
-    sizeBytes: stored.sizeBytes,
-  });
+  try {
+    const completed = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.mediaAsset.updateMany({
+        where: {
+          id: asset.id,
+          workspaceId: input.workspaceId,
+          status: MediaStatus.PENDING,
+        },
+        data: {
+          status: MediaStatus.READY,
+          sizeBytes: actualSize,
+          durationMs,
+          checksum: null,
+        },
+      });
 
+      if (claimed.count === 0) {
+        const existing = await tx.mediaAsset.findFirstOrThrow({
+          where: { id: asset.id, workspaceId: input.workspaceId },
+          select: {
+            id: true,
+            workspaceId: true,
+            projectId: true,
+            kind: true,
+            status: true,
+            storageProvider: true,
+            mimeType: true,
+            sizeBytes: true,
+            durationMs: true,
+            createdAt: true,
+          },
+        });
+        const existingProject = existing.projectId
+          ? await tx.project.findFirst({
+              where: { id: existing.projectId, workspaceId: input.workspaceId },
+              select: {
+                id: true,
+                title: true,
+                sourceType: true,
+                status: true,
+                sourceUrl: true,
+                sourcePlatform: true,
+                durationMs: true,
+                createdAt: true,
+              },
+            })
+          : null;
+        return {
+          asset: mapAssetDto(existing),
+          project: existingProject
+            ? mapProjectDto(existingProject)
+            : null,
+        };
+      }
+
+      let projectRow = null;
+      if (asset.projectId) {
+        const currentProject = await tx.project.findFirst({
+          where: { id: asset.projectId, workspaceId: input.workspaceId },
+          select: { sourceUrl: true },
+        });
+        await tx.project.updateMany({
+          where: { id: asset.projectId, workspaceId: input.workspaceId },
+          data: {
+            status: ProjectStatus.READY,
+            sourceUrl: currentProject?.sourceUrl ?? sourceUrl,
+            sourcePlatform: CLOUDFLARE_STREAM_PROVIDER,
+            durationMs,
+            processingCompletedAt: new Date(),
+            errorCode: null,
+            errorMessage: null,
+          },
+        });
+        projectRow = await tx.project.findFirst({
+          where: { id: asset.projectId, workspaceId: input.workspaceId },
+          select: {
+            id: true,
+            title: true,
+            sourceType: true,
+            status: true,
+            sourceUrl: true,
+            sourcePlatform: true,
+            durationMs: true,
+            createdAt: true,
+          },
+        });
+      } else {
+        projectRow = await tx.project.create({
+          data: {
+            workspaceId: input.workspaceId,
+            createdById: input.userId,
+            title,
+            sourceType,
+            status: ProjectStatus.READY,
+            sourceUrl,
+            sourcePlatform: CLOUDFLARE_STREAM_PROVIDER,
+            durationMs,
+            processingCompletedAt: new Date(),
+          },
+          select: {
+            id: true,
+            title: true,
+            sourceType: true,
+            status: true,
+            sourceUrl: true,
+            sourcePlatform: true,
+            durationMs: true,
+            createdAt: true,
+          },
+        });
+        await tx.mediaAsset.update({
+          where: { id: asset.id },
+          data: { projectId: projectRow.id },
+        });
+      }
+
+      const assetRow = await tx.mediaAsset.findFirstOrThrow({
+        where: { id: asset.id, workspaceId: input.workspaceId },
+        select: {
+          id: true,
+          workspaceId: true,
+          projectId: true,
+          kind: true,
+          status: true,
+          storageProvider: true,
+          mimeType: true,
+          sizeBytes: true,
+          durationMs: true,
+          createdAt: true,
+        },
+      });
+
+      return {
+        asset: mapAssetDto(assetRow),
+        project: projectRow ? mapProjectDto(projectRow) : null,
+      };
+    });
+
+    logEvent("info", "Cloudflare Stream upload completed", {
+      correlationId,
+      workspaceId: input.workspaceId,
+      userId: input.userId,
+      action: "uploads.complete",
+      assetId: completed.asset.id,
+      uid: asset.storageKey,
+      durationMs,
+      sizeBytes: actualSize?.toString() ?? null,
+      cloudflareStatus: video.statusState,
+    });
+
+    return {
+      ok: true,
+      data: {
+        asset: completed.asset,
+        project: completed.project,
+        sourceUrl: completed.project?.sourceUrl ?? sourceUrl,
+        uid: asset.storageKey,
+      },
+    };
+  } catch (error) {
+    logEvent("error", "Cloudflare Stream metadata save failed", {
+      correlationId,
+      workspaceId: input.workspaceId,
+      action: "uploads.complete",
+      assetId: asset.id,
+      uid: asset.storageKey,
+      errorCode: "UPLOAD_COMPLETE_FAILED",
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return { ok: false, code: "UPLOAD_COMPLETE_FAILED", correlationId };
+  }
+}
+
+interface AssetRow {
+  id: string;
+  workspaceId: string;
+  projectId: string | null;
+  kind: string;
+  status: string;
+  storageProvider: string;
+  mimeType: string;
+  sizeBytes: bigint | null;
+  durationMs: number | null;
+  createdAt: Date;
+}
+
+interface ProjectRow {
+  id: string;
+  title: string;
+  sourceType: string;
+  status: string;
+  sourceUrl: string | null;
+  sourcePlatform: string | null;
+  durationMs: number | null;
+  createdAt: Date;
+}
+
+function mapAssetDto(row: AssetRow): UploadSessionAssetDto {
   return {
-    ok: true,
-    data: {
-      asset: await toAssetDto(asset.id, input.workspaceId),
-      sourceUrl: null,
-    },
+    ...row,
+    sizeBytes: row.sizeBytes ? row.sizeBytes.toString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function mapProjectDto(row: ProjectRow): UploadSessionProjectDto {
+  return {
+    ...row,
+    createdAt: row.createdAt.toISOString(),
   };
 }
 
@@ -357,30 +727,29 @@ async function toAssetDto(
       storageProvider: true,
       mimeType: true,
       sizeBytes: true,
+      durationMs: true,
       createdAt: true,
     },
   });
-
-  return {
-    ...row,
-    sizeBytes: row.sizeBytes ? row.sizeBytes.toString() : null,
-    createdAt: row.createdAt.toISOString(),
-  };
+  return mapAssetDto(row);
 }
 
-/**
- * Storage providers report the content type the browser sent. Compare the base
- * type only, since some clients append parameters such as `; codecs=...`.
- */
-function contentTypeMatches(
-  storedContentType: string | null,
-  expected: string
-): boolean {
-  if (!storedContentType) {
-    // Some S3-compatible providers omit Content-Type on HEAD.
-    return true;
-  }
-
-  const base = storedContentType.split(";")[0]?.trim().toLowerCase() ?? "";
-  return base === expected.toLowerCase();
+async function toProjectDto(
+  projectId: string,
+  workspaceId: string
+): Promise<UploadSessionProjectDto | null> {
+  const row = await prisma.project.findFirst({
+    where: { id: projectId, workspaceId },
+    select: {
+      id: true,
+      title: true,
+      sourceType: true,
+      status: true,
+      sourceUrl: true,
+      sourcePlatform: true,
+      durationMs: true,
+      createdAt: true,
+    },
+  });
+  return row ? mapProjectDto(row) : null;
 }
