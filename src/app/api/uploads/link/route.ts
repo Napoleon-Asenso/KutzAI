@@ -24,7 +24,7 @@ const linkUploadSchema = z.object({
 });
 
 const STORAGE_SETUP_ACTION =
-  "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.";
+  "Set CLOUDFLARE_R2_ACCESS_KEY_ID, CLOUDFLARE_R2_SECRET_ACCESS_KEY, CLOUDFLARE_R2_BUCKET_NAME, and CLOUDFLARE_R2_ENDPOINT.";
 
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
@@ -156,16 +156,8 @@ export async function POST(req: Request) {
           return apiError(
             422,
             "LINK_UPLOAD_REJECTED",
-            "Cloudflare Stream could not fetch or process that media link.",
-            "Use a public direct media link, or upload the file directly. Cloudflare Stream may reject private, expired, or audio-only links.",
-            correlationId
-          );
-        case "LINK_UPLOAD_UNAVAILABLE":
-          return apiError(
-            503,
-            "LINK_UPLOAD_UNAVAILABLE",
-            "Cloudflare Stream is temporarily unavailable.",
-            "Try again in a moment.",
+            "The media link could not be fetched into storage.",
+            "Use a public direct media link, or upload the file directly.",
             correlationId
           );
         default:

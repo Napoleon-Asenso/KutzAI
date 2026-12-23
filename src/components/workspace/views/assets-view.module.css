@@ -76,6 +76,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--semantics-spacing-12);
 }
 
@@ -232,33 +233,97 @@
   gap: var(--semantics-spacing-24);
 }
 
-.modeSelector {
+.assetCard {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--semantics-spacing-16);
+  height: 100%;
+}
+
+.assetBody {
   display: flex;
   flex-direction: column;
   gap: var(--semantics-spacing-8);
-  margin-bottom: var(--semantics-spacing-16);
+  flex: 1;
+  min-width: 0;
 }
 
-.modeSelectorLabel {
-  display: block;
-  font-size: var(--semantics-typography-label-small-font-size);
-  line-height: var(--semantics-typography-label-small-line-height);
+.assetRight {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--semantics-spacing-8);
+}
+
+.assetInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-4);
+}
+
+.removeWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-4);
+  align-items: flex-start;
+}
+
+.statusText {
+  font-size: var(--semantics-typography-body-small-font-size);
   color: var(--theme-color-on-surface-variant);
+  margin: 0;
 }
 
-.modeSelectorSelect {
-  width: 100%;
-  padding: var(--semantics-spacing-12) var(--semantics-spacing-16);
+.modeButtons {
+  display: flex;
   border-radius: var(--semantics-shape-corner-medium);
   border: var(--semantics-spacing-1) solid var(--stroke-subtle);
+  overflow: hidden;
   background-color: var(--theme-color-surface-container-low);
-  color: var(--theme-color-on-surface);
-  font-size: var(--semantics-typography-body-medium-font-size);
-  line-height: var(--semantics-typography-body-medium-line-height);
-  cursor: pointer;
 }
 
-.modeSelectorSelect:focus {
+.modeButton {
+  flex: 1;
+  border: none;
+  border-right: var(--semantics-spacing-1) solid var(--stroke-subtle);
+  background-color: transparent;
+  color: var(--theme-color-on-surface-variant);
+  font-family: var(--semantics-typography-font-family-primary), sans-serif;
+  font-size: var(--semantics-typography-label-large-font-size);
+  line-height: var(--semantics-typography-label-large-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  letter-spacing: var(--semantics-typography-label-letter-spacing);
+  padding: var(--semantics-spacing-12) var(--semantics-spacing-24);
+  min-height: var(--semantics-spacing-44);
+  cursor: pointer;
+  text-align: center;
+}
+
+.modeButton:first-child {
+  border-top-left-radius: var(--semantics-shape-corner-medium);
+  border-bottom-left-radius: var(--semantics-shape-corner-medium);
+}
+
+.modeButton:last-child {
+  border-right: none;
+  border-top-right-radius: var(--semantics-shape-corner-medium);
+  border-bottom-right-radius: var(--semantics-shape-corner-medium);
+}
+
+.modeButton:hover:not([aria-pressed="true"]) {
+  background-color: var(--theme-color-surface-container-highest);
+}
+
+.modeButton[aria-pressed="true"] {
+  background-color: var(--theme-color-primary);
+  color: var(--theme-color-on-primary);
+  border-right-color: var(--theme-color-primary);
+}
+
+.modeButton:focus-visible {
   outline: var(--semantics-border-width-2) solid var(--theme-color-outline-focus);
   outline-offset: var(--semantics-spacing-2);
 }

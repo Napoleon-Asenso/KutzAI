@@ -1,19 +1,14 @@
 import "server-only";
 import {
+  JobStatus,
+  JobType,
   MediaKind,
   MediaStatus,
   ProjectStatus,
   SourceType,
 } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import {
-  CloudflareStreamApiError,
-  CloudflareStreamConfigError,
-  getCloudflareStream,
-  type CloudflareStream,
-} from "@/lib/providers/cloudflare-stream";
 import { getCurrentPlanForWorkspace } from "@/lib/plans/current-plan";
-import { sanitizeFileName } from "@/lib/storage/upload-policy";
 import {
   parseMediaLink,
   validateLinkHostResolution,
@@ -26,7 +21,7 @@ import type {
   UploadSessionProjectDto,
 } from "./upload-session-service";
 
-const CLOUDFLARE_STREAM_PROVIDER = "cloudflare-stream";
+const R2_STORAGE_PROVIDER = "r2";
 const RAW_MEDIA_PURGE_HOURS = 24;
 const MAX_TITLE_LENGTH = 200;
 
@@ -39,7 +34,6 @@ export type LinkUploadErrorCode =
   | "PROJECT_LIMIT_REACHED"
   | "STORAGE_NOT_CONFIGURED"
   | "LINK_UPLOAD_REJECTED"
-  | "LINK_UPLOAD_UNAVAILABLE"
   | "LINK_UPLOAD_FAILED";
 
 export type LinkUploadResult<T> =
@@ -63,11 +57,6 @@ export interface CreatedLinkUpload {
   asset: UploadSessionAssetDto;
   project: UploadSessionProjectDto;
   sourceUrl: string;
-}
-
-interface LinkUploadDeps {
-  stream: CloudflareStream;
-  resolveHost?: HostAddressResolver;
 }
 
 interface AssetRow {
@@ -94,23 +83,6 @@ interface ProjectRow {
   createdAt: Date;
 }
 
-async function resolveStream(
-  deps?: Partial<LinkUploadDeps>
-): Promise<CloudflareStream | null> {
-  if (deps?.stream) {
-    return deps.stream;
-  }
-
-  try {
-    return getCloudflareStream();
-  } catch (error) {
-    if (error instanceof CloudflareStreamConfigError) {
-      return null;
-    }
-    throw error;
-  }
-}
-
 function mapAssetDto(row: AssetRow): UploadSessionAssetDto {
   return {
     ...row,
@@ -126,34 +98,14 @@ function mapProjectDto(row: ProjectRow): UploadSessionProjectDto {
   };
 }
 
-function providerFailureCode(
-  error: CloudflareStreamApiError
-): LinkUploadErrorCode {
-  if (error.status === 401 || error.status === 403) {
-    return "STORAGE_NOT_CONFIGURED";
-  }
-  if (
-    error.status === 0 ||
-    error.status === 408 ||
-    error.status === 429 ||
-    error.status >= 500
-  ) {
-    return "LINK_UPLOAD_UNAVAILABLE";
-  }
-  if (error.status >= 400 && error.status < 500) {
-    return "LINK_UPLOAD_REJECTED";
-  }
-  return "LINK_UPLOAD_FAILED";
-}
-
 /**
- * Ask Cloudflare Stream to fetch a media URL and persist only the lightweight
- * project/asset metadata (provider uid, source URL, title, owner, status).
- * The media bytes are never fetched by Next.js or written to PostgreSQL.
+ * Create a link upload by validating the URL, creating a project + asset row,
+ * and enqueuing an INGEST_URL job for the background worker to fetch the media
+ * into Cloudflare R2. Media bytes never pass through Next.js or PostgreSQL.
  */
 export async function createLinkUpload(
   input: CreateLinkUploadInput,
-  deps?: Partial<LinkUploadDeps>
+  deps?: { resolveHost?: HostAddressResolver }
 ): Promise<LinkUploadResult<CreatedLinkUpload>> {
   const correlationId = createCorrelationId();
 
@@ -196,17 +148,6 @@ export async function createLinkUpload(
     return { ok: false, code, correlationId };
   }
 
-  const stream = await resolveStream(deps);
-  if (!stream) {
-    logEvent("error", "Cloudflare Stream is not configured", {
-      correlationId,
-      workspaceId: input.workspaceId,
-      action: "uploads.link",
-      errorCode: "STORAGE_NOT_CONFIGURED",
-    });
-    return { ok: false, code: "STORAGE_NOT_CONFIGURED", correlationId };
-  }
-
   const plan = await getCurrentPlanForWorkspace(input.workspaceId);
   if (plan.maxActiveProjects !== null) {
     const activeProjects = await prisma.project.count({
@@ -234,96 +175,51 @@ export async function createLinkUpload(
     link.suggestedTitle ||
     "Linked media"
   ).slice(0, MAX_TITLE_LENGTH);
-  const fileName = sanitizeFileName(link.fileName || title);
-
-  let copied;
-  try {
-    copied = await stream.copyVideoFromUrl({
-      url: link.url,
-      meta: {
-        name: fileName,
-        title,
-        mimeType: link.mimeType,
-        workspaceId: input.workspaceId,
-        uploadedById: input.userId,
-      },
-      creator: input.userId,
-      requireSignedURLs: true,
-    });
-  } catch (error) {
-    if (error instanceof CloudflareStreamConfigError) {
-      return { ok: false, code: "STORAGE_NOT_CONFIGURED", correlationId };
-    }
-    if (error instanceof CloudflareStreamApiError) {
-      const code = providerFailureCode(error);
-      logEvent(
-        code === "LINK_UPLOAD_UNAVAILABLE" ? "warn" : "error",
-        "Cloudflare Stream link copy failed",
-        {
-          correlationId,
-          workspaceId: input.workspaceId,
-          userId: input.userId,
-          action: "uploads.link",
-          errorCode: code,
-          providerStatus: error.status,
-          providerErrorCode: error.errorCode,
-          sourceHost: link.hostname,
-        }
-      );
-      return { ok: false, code, correlationId };
-    }
-
-    logEvent("error", "Link upload failed before Cloudflare Stream copy", {
-      correlationId,
-      workspaceId: input.workspaceId,
-      userId: input.userId,
-      action: "uploads.link",
-      errorCode: "LINK_UPLOAD_FAILED",
-      errorName: error instanceof Error ? error.name : "UnknownError",
-      sourceHost: link.hostname,
-    });
-    return { ok: false, code: "LINK_UPLOAD_FAILED", correlationId };
-  }
-
-  if (copied.statusState === "error") {
-    await stream.deleteVideo(copied.uid).catch((deleteError: unknown) => {
-      logEvent("error", "Could not clean up rejected Cloudflare Stream video", {
-        correlationId,
-        workspaceId: input.workspaceId,
-        userId: input.userId,
-        action: "uploads.link",
-        uid: copied.uid,
-        errorName:
-          deleteError instanceof Error ? deleteError.name : "UnknownError",
-      });
-    });
-    logEvent("warn", "Cloudflare Stream rejected the linked media", {
-      correlationId,
-      workspaceId: input.workspaceId,
-      userId: input.userId,
-      action: "uploads.link",
-      uid: copied.uid,
-      errorCode: copied.errorReasonCode ?? "STREAM_PROCESSING_ERROR",
-      sourceHost: link.hostname,
-    });
-    return { ok: false, code: "LINK_UPLOAD_REJECTED", correlationId };
-  }
-
   const sourceType =
     link.kind === "audio" ? SourceType.AUDIO : SourceType.VIDEO;
   const mediaKind =
     link.kind === "audio" ? MediaKind.SOURCE_AUDIO : MediaKind.SOURCE_VIDEO;
-  const initialDurationMs =
-    copied.durationSeconds !== null
-      ? Math.round(copied.durationSeconds * 1000)
-      : null;
   const now = new Date();
   const purgeAfter = new Date(
     now.getTime() + RAW_MEDIA_PURGE_HOURS * 60 * 60 * 1000
   );
 
+  const idempotencyKey = `ingest-url:${input.workspaceId}:${Buffer.from(link.url).toString("base64")}`;
+
   try {
     const created = await prisma.$transaction(async (tx) => {
+      // Check for an existing idempotent job for this URL + workspace.
+      const existingJob = await tx.job.findFirst({
+        where: { idempotencyKey },
+        select: { id: true, status: true, projectId: true },
+      });
+
+      if (existingJob) {
+        const existingAsset = await tx.mediaAsset.findFirst({
+          where: { projectId: existingJob.projectId!, workspaceId: input.workspaceId },
+          select: {
+            id: true, workspaceId: true, projectId: true, kind: true,
+            status: true, storageProvider: true, mimeType: true,
+            sizeBytes: true, durationMs: true, createdAt: true,
+          },
+        });
+        const existingProject = await tx.project.findFirst({
+          where: { id: existingJob.projectId!, workspaceId: input.workspaceId },
+          select: {
+            id: true, title: true, sourceType: true, status: true,
+            sourceUrl: true, sourcePlatform: true, durationMs: true,
+            createdAt: true,
+          },
+        });
+        if (existingAsset && existingProject) {
+          return {
+            asset: mapAssetDto(existingAsset),
+            project: mapProjectDto(existingProject),
+            jobId: existingJob.id,
+          };
+        }
+      }
+
       const project = await tx.project.create({
         data: {
           workspaceId: input.workspaceId,
@@ -332,8 +228,8 @@ export async function createLinkUpload(
           sourceType,
           status: ProjectStatus.INGESTING,
           sourceUrl: link.url,
-          sourcePlatform: CLOUDFLARE_STREAM_PROVIDER,
-          durationMs: initialDurationMs,
+          sourcePlatform: R2_STORAGE_PROVIDER,
+          durationMs: null,
           processingStartedAt: now,
         },
         select: {
@@ -354,12 +250,11 @@ export async function createLinkUpload(
           projectId: project.id,
           kind: mediaKind,
           status: MediaStatus.PENDING,
-          storageProvider: CLOUDFLARE_STREAM_PROVIDER,
-          storageKey: copied.uid,
+          storageProvider: R2_STORAGE_PROVIDER,
+          storageKey: `pending:${project.id}`,
           mimeType: link.mimeType,
-          sizeBytes:
-            copied.sizeBytes !== null ? BigInt(copied.sizeBytes) : null,
-          durationMs: initialDurationMs,
+          sizeBytes: null,
+          durationMs: null,
           purgeAfter,
         },
         select: {
@@ -376,24 +271,42 @@ export async function createLinkUpload(
         },
       });
 
+      const job = await tx.job.create({
+        data: {
+          workspaceId: input.workspaceId,
+          projectId: project.id,
+          type: JobType.INGEST_URL,
+          status: JobStatus.QUEUED,
+          idempotencyKey,
+          input: {
+            url: link.url,
+            assetId: asset.id,
+            projectId: project.id,
+            mimeType: link.mimeType,
+            kind: link.kind,
+          },
+        },
+        select: { id: true },
+      });
+
       return {
         asset: mapAssetDto(asset),
         project: mapProjectDto(project),
+        jobId: job.id,
       };
     });
 
-    logEvent("info", "Cloudflare Stream link upload created", {
+    logEvent("info", "Link upload ingest job created", {
       correlationId,
       workspaceId: input.workspaceId,
       userId: input.userId,
       action: "uploads.link",
       assetId: created.asset.id,
       projectId: created.project.id,
-      uid: copied.uid,
+      jobId: created.jobId,
       kind: link.kind,
       mimeType: link.mimeType,
       sourceHost: link.hostname,
-      cloudflareStatus: copied.statusState,
     });
 
     return {
@@ -405,27 +318,14 @@ export async function createLinkUpload(
       },
     };
   } catch (error) {
-    logEvent("error", "Cloudflare Stream link metadata save failed", {
+    logEvent("error", "Link upload ingest job creation failed", {
       correlationId,
       workspaceId: input.workspaceId,
       userId: input.userId,
       action: "uploads.link",
       errorCode: "LINK_UPLOAD_FAILED",
       errorName: error instanceof Error ? error.name : "UnknownError",
-      uid: copied.uid,
       sourceHost: link.hostname,
-    });
-
-    await stream.deleteVideo(copied.uid).catch((deleteError: unknown) => {
-      logEvent("error", "Could not clean up linked Cloudflare Stream video", {
-        correlationId,
-        workspaceId: input.workspaceId,
-        action: "uploads.link",
-        assetId: "unpersisted",
-        uid: copied.uid,
-        errorName:
-          deleteError instanceof Error ? deleteError.name : "UnknownError",
-      });
     });
 
     return { ok: false, code: "LINK_UPLOAD_FAILED", correlationId };

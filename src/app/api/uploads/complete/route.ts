@@ -25,9 +25,6 @@ const completeSchema = z
     message: "Provide the asset id or Cloudflare Stream uid.",
   });
 
-const STORAGE_SETUP_ACTION =
-  "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.";
-
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
 
@@ -128,8 +125,8 @@ export async function POST(req: Request) {
           return apiError(
             422,
             "UPLOAD_VERIFICATION_FAILED",
-            "Cloudflare Stream could not verify that media.",
-            "Use a supported, uncorrupted source. Cloudflare Stream may reject private or audio-only media.",
+            "The uploaded file could not be verified in storage.",
+            "Upload the file again.",
             correlationId
           );
         case "STORAGE_NOT_CONFIGURED":
@@ -137,7 +134,7 @@ export async function POST(req: Request) {
             500,
             "STORAGE_NOT_CONFIGURED",
             "Uploads are not configured yet.",
-            STORAGE_SETUP_ACTION,
+            "Set CLOUDFLARE_R2_ACCESS_KEY_ID, CLOUDFLARE_R2_SECRET_ACCESS_KEY, CLOUDFLARE_R2_BUCKET_NAME, and CLOUDFLARE_R2_ENDPOINT.",
             correlationId
           );
         default:

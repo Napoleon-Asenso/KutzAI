@@ -1,5 +1,11 @@
 import "server-only";
-import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getServerEnv } from "@/lib/config/env";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
@@ -26,6 +32,13 @@ export interface PresignedPutUrl {
 export interface PresignedGetUrl {
   downloadUrl: string;
   expiresAt: string;
+}
+
+export interface HeadObjectResult {
+  contentLength: number;
+  contentType: string;
+  lastModified: Date | null;
+  eTag: string | null;
 }
 
 export class R2Storage {
@@ -116,6 +129,67 @@ export class R2Storage {
       downloadUrl,
       expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
     };
+  }
+
+  /**
+   * Head an object in R2 to verify it exists and return its metadata.
+   * Used after a browser direct PUT to confirm the upload completed.
+   */
+  async headObject(r2Key: string): Promise<HeadObjectResult> {
+    const correlationId = createCorrelationId();
+    const command = new HeadObjectCommand({
+      Bucket: this.bucket,
+      Key: r2Key,
+    });
+
+    interface HeadObjectResponse {
+      ContentLength?: number;
+      ContentType?: string;
+      LastModified?: Date;
+      ETag?: string;
+    }
+
+    let response: HeadObjectResponse;
+    try {
+      response = await this.client.send(command);
+    } catch (error) {
+      logEvent("error", "R2 head object failed", {
+        correlationId,
+        r2Key,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      throw error;
+    }
+
+    return {
+      contentLength: response.ContentLength ?? 0,
+      contentType: response.ContentType ?? "",
+      lastModified: response.LastModified ?? null,
+      eTag: response.ETag ?? null,
+    };
+  }
+
+  /**
+   * Delete an object from R2. Best-effort — if the object doesn't exist, the
+   * command still succeeds (S3-style delete is idempotent).
+   */
+  async deleteObject(r2Key: string): Promise<void> {
+    const correlationId = createCorrelationId();
+    const command = new DeleteObjectCommand({
+      Bucket: this.bucket,
+      Key: r2Key,
+    });
+
+    try {
+      await this.client.send(command);
+    } catch (error) {
+      logEvent("error", "R2 delete object failed", {
+        correlationId,
+        r2Key,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      throw error;
+    }
   }
 }
 

@@ -24,9 +24,6 @@ const presignSchema = z.object({
   projectId: z.string().cuid().optional(),
 });
 
-const STORAGE_SETUP_ACTION =
-  "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.";
-
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
 
@@ -115,7 +112,15 @@ export async function POST(req: Request) {
             500,
             "STORAGE_NOT_CONFIGURED",
             "Uploads are not configured yet.",
-            STORAGE_SETUP_ACTION,
+            "Set CLOUDFLARE_R2_ACCESS_KEY_ID, CLOUDFLARE_R2_SECRET_ACCESS_KEY, CLOUDFLARE_R2_BUCKET_NAME, and CLOUDFLARE_R2_ENDPOINT.",
+            correlationId
+          );
+        case "R2_STORAGE_ERROR":
+          return apiError(
+            502,
+            "R2_STORAGE_ERROR",
+            "The storage provider could not create the upload URL.",
+            "Check your Cloudflare R2 configuration, or try again in a moment.",
             correlationId
           );
         default:

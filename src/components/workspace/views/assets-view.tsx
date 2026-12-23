@@ -1,8 +1,9 @@
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { deleteAssetAction } from "@/server/actions/delete-asset";
 import type { AssetsPageData } from "@/server/services/workspace-pages-service";
 import { UnifiedUploadCard } from "./UnifiedUploadCard";
-import { PendingAssetStatus } from "./PendingAssetStatus";
 import styles from "./assets-view.module.css";
 
 interface AssetsViewProps {
@@ -50,7 +51,6 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
         <div className={styles.uploadColumn}>
           <UnifiedUploadCard
             maxUploadBytes={maxUploadBytes}
-            planName={data.plan.name}
             csrfToken={csrfToken}
           />
         </div>
@@ -84,33 +84,65 @@ export function AssetsView({ data, csrfToken }: AssetsViewProps) {
           </p>
         </Card>
       ) : (
-        <div className={styles.assetGrid}>
-          {data.assets.map((asset) => (
-            <Card key={asset.id}>
-              <Badge variant="neutral">{asset.kind}</Badge>
-              <p className={styles.quotaValue}>{asset.mimeType}</p>
-              <p className={styles.dropDesc}>
-                Status: {asset.status}{" "}
-                {asset.storageProvider}
-                {asset.sizeBytes ? ` ${formatBytes(asset.sizeBytes)}` : ""}
-              </p>
-              {asset.status === "READY" ? (
-                <a
-                  className={styles.dropDesc}
-                  href={`/api/assets/${asset.id}/download`}
-                >
-                  Download
-                </a>
-              ) : null}
-              {asset.status === "PENDING" ? (
-                <PendingAssetStatus
-                  assetId={asset.id}
-                  csrfToken={csrfToken}
-                />
-              ) : null}
-            </Card>
-          ))}
-        </div>
+        <form action={deleteAssetAction} className={styles.assetForm}>
+          {data.assets.map((asset) => {
+            const isRemovable =
+              asset.status === "FAILED" || asset.status === "PENDING";
+
+            return (
+              <Card key={asset.id} className={styles.assetCard}>
+                <div className={styles.assetBody}>
+                  {asset.status === "PENDING" ? (
+                    <span className={styles.statusText}>
+                      Status: {asset.status} {asset.storageProvider}
+                    </span>
+                  ) : asset.status === "FAILED" ? (
+                    <span className={styles.statusText} style={{ color: "#dc2626" }}>
+                      Status: {asset.status} {asset.storageProvider}
+                    </span>
+                  ) : (
+                    <>
+                      <span className={styles.statusText}>
+                        Status: {asset.status} {asset.storageProvider}
+                      </span>
+                      <a
+                        className={styles.dropDesc}
+                        href={`/api/assets/${asset.id}/download`}
+                      >
+                        Download
+                      </a>
+                    </>
+                  )}
+                </div>
+
+                <div className={styles.assetRight}>
+                  <div className={styles.assetInfo}>
+                    <Badge variant="neutral">{asset.kind}</Badge>
+                    <p className={styles.quotaValue}>{asset.mimeType}</p>
+                    {asset.sizeBytes ? (
+                      <p className={styles.dropDesc}>
+                        {formatBytes(asset.sizeBytes)}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {isRemovable ? (
+                    <div className={styles.removeWrapper}>
+                      <input type="hidden" name="assetId" value={asset.id} />
+                      <Button
+                        type="submit"
+                        variant="secondary"
+                        size="sm"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              </Card>
+            );
+          })}
+        </form>
       )}
     </>
   );

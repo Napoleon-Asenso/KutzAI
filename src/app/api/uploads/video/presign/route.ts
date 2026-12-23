@@ -12,16 +12,7 @@ import { validateCsrfTokenValue } from "@/lib/security/csrf";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { prisma } from "@/lib/db/prisma";
-import {
-  MediaStatus,
-  MediaKind,
-} from "@prisma/client";
-import {
-  getCloudflareStream,
-  CloudflareStreamConfigError,
-} from "@/lib/providers/cloudflare-stream";
-import { getCurrentPlanForWorkspace } from "@/lib/plans/current-plan";
-import { sanitizeFileName } from "@/lib/storage/upload-policy";
+import { createUploadSession } from "@/server/services/upload-session-service";
 import { isVideoMimeType } from "@/lib/storage/upload-policy";
 
 export const dynamic = "force-dynamic";
@@ -35,17 +26,13 @@ const videoPresignSchema = z.object({
   projectId: z.string().cuid().optional(),
 });
 
-const PRESIGN_EXPIRY_SECONDS = 15 * 60;
-const CLOUDFLARE_STREAM_PROVIDER = "cloudflare-stream";
-const RAW_MEDIA_PURGE_HOURS = 24;
 const STORAGE_SETUP_ACTION =
-  "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.";
+  "Set CLOUDFLARE_R2_ACCESS_KEY_ID, CLOUDFLARE_R2_SECRET_ACCESS_KEY, CLOUDFLARE_R2_BUCKET_NAME, and CLOUDFLARE_R2_ENDPOINT.";
 
 /**
- * Cloudflare Stream basic direct_upload caps at 200 MB. Larger files use the
- * tus resumable protocol. The presign endpoint requests a one-time tus upload
- * URL from Cloudflare Stream and persists a lightweight PENDING asset row.
- * No media bytes pass through this server.
+ * Create an R2 presigned PUT URL for video uploads and a pending asset row.
+ * The browser uploads the file straight to R2, so no media bytes pass
+ * through this server.
  */
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
@@ -69,7 +56,7 @@ export async function POST(req: Request) {
     ]);
 
     const limit = checkRateLimit(
-      `uploads:video-tus-presign:${session.workspaceId}`,
+      `uploads:video-presign:${session.workspaceId}`,
       30,
       60_000
     );
@@ -122,101 +109,82 @@ export async function POST(req: Request) {
       }
     }
 
-    const plan = await getCurrentPlanForWorkspace(session.workspaceId);
-    const planUploadLimit = BigInt(plan.maxUploadBytes);
-    if (BigInt(fileSize) > planUploadLimit) {
-      return apiError(
-        413,
-        "FILE_TOO_LARGE",
-        "That video file is larger than your plan allows.",
-        "Compress the file or upgrade your plan.",
-        correlationId
-      );
-    }
-
-    const stream = getCloudflareStream();
-
-    const uploadMetadata = Buffer.from(
-      JSON.stringify({
-        name: sanitizeFileName(fileName),
-        title: (title?.trim() || fileName).slice(0, 200),
-        mimeType,
-        workspaceId: session.workspaceId,
-        uploadedById: session.userId,
-      })
-    ).toString("base64");
-
-    let tusUpload;
-    try {
-      tusUpload = await stream.createTusUpload({
-        uploadLength: fileSize,
-        uploadMetadata,
-        creator: session.userId,
-      });
-    } catch (error) {
-      if (error instanceof CloudflareStreamConfigError) {
-        return apiError(
-          500,
-          "STORAGE_NOT_CONFIGURED",
-          "Uploads are not configured yet.",
-          STORAGE_SETUP_ACTION,
-          correlationId
-        );
-      }
-      logEvent("error", "Cloudflare Stream tus upload creation failed", {
-        correlationId,
-        workspaceId: session.workspaceId,
-        action: "uploads.video-tus.presign",
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-      return apiError(
-        502,
-        "TUS_UPLOAD_FAILED",
-        "Could not create the tus upload URL.",
-        "Try again in a moment.",
-        correlationId
-      );
-    }
-
-    const purgeAfter = new Date(
-      Date.now() + RAW_MEDIA_PURGE_HOURS * 60 * 60 * 1000
-    );
-
-    const asset = await prisma.mediaAsset.create({
-      data: {
-        workspaceId: session.workspaceId,
-        projectId: projectId ?? null,
-        kind: MediaKind.SOURCE_VIDEO,
-        status: MediaStatus.PENDING,
-        storageProvider: CLOUDFLARE_STREAM_PROVIDER,
-        storageKey: tusUpload.uid,
-        mimeType,
-        sizeBytes: BigInt(fileSize),
-        purgeAfter,
-      },
-      select: { id: true },
-    });
-
-    logEvent("info", "Cloudflare Stream tus upload created", {
-      correlationId,
+    const result = await createUploadSession({
       workspaceId: session.workspaceId,
       userId: session.userId,
-      action: "uploads.video-tus.presign",
-      assetId: asset.id,
-      uid: tusUpload.uid,
+      projectId,
+      fileName,
+      title,
       mimeType,
-      fileSize,
+      sizeBytes: fileSize,
     });
+
+    if (!result.ok) {
+      switch (result.code) {
+        case "UNSUPPORTED_FILE_TYPE":
+          return apiError(
+            400,
+            "UNSUPPORTED_FILE_TYPE",
+            "That file type cannot be uploaded as video.",
+            "Use MP4, MOV, or WebM video files.",
+            correlationId
+          );
+        case "FILE_TOO_LARGE":
+          return apiError(
+            413,
+            "FILE_TOO_LARGE",
+            "That video file is larger than your plan allows.",
+            "Compress the file or upgrade your plan.",
+            correlationId
+          );
+        case "PROJECT_NOT_FOUND":
+          return apiError(
+            404,
+            "PROJECT_NOT_FOUND",
+            "That project does not exist in this workspace.",
+            "Reload the page and pick a project you can access.",
+            correlationId
+          );
+        case "STORAGE_NOT_CONFIGURED":
+          return apiError(
+            500,
+            "STORAGE_NOT_CONFIGURED",
+            "Uploads are not configured yet.",
+            STORAGE_SETUP_ACTION,
+            correlationId
+          );
+        case "R2_STORAGE_ERROR":
+          return apiError(
+            502,
+            "R2_STORAGE_ERROR",
+            "The storage provider could not create the upload URL.",
+            "Check your Cloudflare R2 configuration, or try again in a moment.",
+            correlationId
+          );
+        default:
+          logEvent("error", "Video presign failed", {
+            correlationId,
+            workspaceId: session.workspaceId,
+            action: "uploads.video-presign",
+            errorCode: result.code,
+          });
+          return apiError(
+            500,
+            "UPLOAD_SESSION_FAILED",
+            "Could not start the video upload.",
+            "Try again in a moment.",
+            correlationId
+          );
+      }
+    }
 
     return NextResponse.json({
       ok: true,
       data: {
-        assetId: asset.id,
-        uid: tusUpload.uid,
-        tusUrl: tusUpload.tusUrl,
-        expiresAt: new Date(
-          Date.now() + PRESIGN_EXPIRY_SECONDS * 1000
-        ).toISOString(),
+        assetId: result.data.assetId,
+        uid: result.data.uid,
+        uploadURL: result.data.uploadURL,
+        expiresAt: result.data.expiresAt,
       },
     });
   } catch (error) {
@@ -230,16 +198,16 @@ export async function POST(req: Request) {
       );
     }
 
-    logEvent("error", "Video tus presign failed", {
+    logEvent("error", "Video presign failed", {
       correlationId,
-      action: "uploads.video-tus.presign",
-      errorCode: "TUS_PRESIGN_FAILED",
+      action: "uploads.video-presign",
+      errorCode: "UPLOAD_SESSION_FAILED",
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
 
     return apiError(
       500,
-      "TUS_PRESIGN_FAILED",
+      "UPLOAD_SESSION_FAILED",
       "Could not start the video upload.",
       "Try again in a moment.",
       correlationId

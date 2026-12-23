@@ -7,42 +7,29 @@ import { Card } from "@/components/ui/Card";
 import styles from "./assets-view.module.css";
 
 const CSRF_HEADER_NAME = "x-fluxai-csrf";
-const MAX_DIRECT_UPLOAD_BYTES = 200 * 1024 * 1024;
+
+// App-wide upload cap: no source larger than 2 GB can be uploaded.
+// R2 supports single PUT up to 5 GiB; 2 GB fits comfortably in one PUT.
+const ABSOLUTE_UPLOAD_CAP_BYTES = 2 * 1024 * 1024 * 1024;
 
 const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "webm"]);
-const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "m4a", "aac"]);
 const VIDEO_MIME_BY_EXTENSION: Record<string, string> = {
   mp4: "video/mp4",
   mov: "video/quicktime",
   webm: "video/webm",
 };
-const AUDIO_MIME_BY_EXTENSION: Record<string, string> = {
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  m4a: "audio/mp4",
-  aac: "audio/aac",
-};
 
-type UploadMode = "video" | "audio" | "large-video" | "link";
+type UploadMode = "video" | "link";
 
 interface UnifiedUploadCardProps {
   csrfToken: string;
   maxUploadBytes: number;
-  planName: string;
 }
 
 function getFileExtension(name: string): string | null {
   const parts = name.split(".");
   if (parts.length < 2) return null;
   return parts.pop()?.toLowerCase() ?? null;
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const gb = bytes / (1024 * 1024 * 1024);
-  if (gb >= 1) return `${gb.toFixed(0)} GB`;
-  const mb = bytes / (1024 * 1024);
-  return `${mb.toFixed(1)} MB`;
 }
 
 async function fetchWithCsrf(
@@ -64,18 +51,8 @@ const MODE_CONFIG: Record<
   { label: string; buttonText: string; accept: string }
 > = {
   video: {
-    label: "Video (≤200 MB)",
+    label: "Video",
     buttonText: "Select video file",
-    accept: ".mp4,.mov,.webm",
-  },
-  audio: {
-    label: "Audio",
-    buttonText: "Select audio file",
-    accept: ".mp3,.wav,.m4a,.aac",
-  },
-  "large-video": {
-    label: "Large video (>200 MB)",
-    buttonText: "Select large video file",
     accept: ".mp4,.mov,.webm",
   },
   link: {
@@ -86,77 +63,53 @@ const MODE_CONFIG: Record<
 };
 
 /**
- * Single unified upload card containing all four upload methods.
- * A mode selector chooses the upload type. One action button changes
- * its text to reflect the current job (select video, select audio,
- * select large video, or upload link).
+ * Single unified upload card with two upload methods: paste a media link
+ * or upload a file from the device. Both methods live in this one card;
+ * there is no separate "large upload" zone. Links can be any size, and
+ * device videos are capped at 2 GB.
  */
 export function UnifiedUploadCard({
   csrfToken,
   maxUploadBytes,
-  planName,
 }: UnifiedUploadCardProps) {
   const [mode, setMode] = useState<UploadMode>("video");
-  const maxUploadLabel = formatBytes(maxUploadBytes);
 
   return (
     <Card>
       <div className={styles.linkForm}>
         <div>
           <h2 className={styles.linkTitle}>Upload media</h2>
-          <p className={styles.dropDesc}>
-            Upload audio, video, or media links. Audio goes to Cloudflare R2,
-            video goes to Cloudflare Stream. No media bytes pass through
-            fluxAi servers.
-          </p>
         </div>
 
-        <div className={styles.modeSelector}>
-          <label className={styles.modeSelectorLabel}>Upload as</label>
-          <select
-            id="unified-upload-mode"
-            value={mode}
-            onChange={(event) => setMode(event.target.value as UploadMode)}
-            className={styles.modeSelectorSelect}
+        <div
+          className={styles.modeButtons}
+          role="group"
+          aria-label="Upload method"
+        >
+          <button
+            type="button"
+            className={styles.modeButton}
+            aria-pressed={mode === "link"}
+            onClick={() => setMode("link")}
           >
-            {Object.entries(MODE_CONFIG).map(([m, info]) => (
-              <option key={m} value={m as UploadMode}>
-                {info.label}
-              </option>
-            ))}
-          </select>
+            Paste link
+          </button>
+          <button
+            type="button"
+            className={styles.modeButton}
+            aria-pressed={mode === "video"}
+            onClick={() => setMode("video")}
+          >
+            Upload video
+          </button>
         </div>
 
         {mode === "video" && (
           <DragDropZone
             csrfToken={csrfToken}
             maxUploadBytes={maxUploadBytes}
-            planName={planName}
-            maxUploadLabel={maxUploadLabel}
             buttonText={MODE_CONFIG.video.buttonText}
             accept={MODE_CONFIG.video.accept}
-          />
-        )}
-
-        {mode === "audio" && (
-          <AudioUploadSection
-            csrfToken={csrfToken}
-            maxUploadBytes={maxUploadBytes}
-            planName={planName}
-            maxUploadLabel={maxUploadLabel}
-            buttonText={MODE_CONFIG.audio.buttonText}
-            accept={MODE_CONFIG.audio.accept}
-          />
-        )}
-
-        {mode === "large-video" && (
-          <LargeVideoSection
-            csrfToken={csrfToken}
-            maxUploadBytes={maxUploadBytes}
-            planName={planName}
-            maxUploadLabel={maxUploadLabel}
-            buttonText={MODE_CONFIG["large-video"].buttonText}
-            accept={MODE_CONFIG["large-video"].accept}
           />
         )}
 
@@ -168,13 +121,11 @@ export function UnifiedUploadCard({
   );
 }
 
-/* ── Drag & drop small video ── */
+/* ── Drag & drop video (same UI for small and large videos) ── */
 
 interface DragDropZoneProps {
   csrfToken: string;
   maxUploadBytes: number;
-  planName: string;
-  maxUploadLabel: string;
   buttonText: string;
   accept: string;
 }
@@ -182,8 +133,6 @@ interface DragDropZoneProps {
 function DragDropZone({
   csrfToken,
   maxUploadBytes,
-  planName,
-  maxUploadLabel,
   buttonText,
   accept,
 }: DragDropZoneProps) {
@@ -234,28 +183,22 @@ function DragDropZone({
     if (!ext) {
       return {
         ok: false,
-        message: `Unsupported file "${file.name}". Allowed: MP4, MOV, WebM video (≤200 MB).`,
+        message: `Unsupported file "${file.name}". Allowed: MP4, MOV, WebM video.`,
       };
     }
 
     if (!VIDEO_EXTENSIONS.has(ext)) {
       return {
         ok: false,
-        message: `Unsupported file type ".${ext}". Allowed: MP4, MOV, WebM video (≤200 MB).`,
+        message: `Unsupported file type ".${ext}". Allowed: MP4, MOV, WebM video.`,
       };
     }
 
-    if (file.size > MAX_DIRECT_UPLOAD_BYTES) {
+    const effectiveLimit = Math.min(maxUploadBytes, ABSOLUTE_UPLOAD_CAP_BYTES);
+    if (file.size > effectiveLimit) {
       return {
         ok: false,
-        message: `Video "${file.name}" is larger than 200 MB. Use the "Large video (>200 MB)" mode.`,
-      };
-    }
-
-    if (file.size > maxUploadBytes) {
-      return {
-        ok: false,
-        message: `File exceeds the ${planName} plan upload limit of ${maxUploadLabel} per file.`,
+        message: `File "${file.name}" exceeds the 2 GB upload cap.`,
       };
     }
 
@@ -280,6 +223,7 @@ function DragDropZone({
     try {
       setUploadProgress((prev) => ({ ...prev, [fileId]: 10 }));
 
+      // Request an R2 presigned PUT URL from our server.
       const presignResponse = await fetchWithCsrf(
         csrfToken,
         "/api/uploads/presign",
@@ -309,22 +253,33 @@ function DragDropZone({
 
       setUploadProgress((prev) => ({ ...prev, [fileId]: 35 }));
 
-      const formData = new FormData();
-      formData.append("file", file);
-
+      // PUT the file bytes straight to R2. The file never passes through
+      // fluxAi servers or PostgreSQL.
       const uploadResponse = await fetch(uploadURL, {
-        method: "POST",
-        body: formData,
+        method: "PUT",
+        headers: {
+          "Content-Type": mimeType,
+        },
+        body: file,
       });
 
       if (!uploadResponse.ok) {
+        // Log just enough to diagnose CORS / presigned URL issues without
+        // exposing signature query params or secrets.
+        const uploadUrl = new URL(uploadURL);
+        const safeHost = uploadUrl.hostname;
+        console.error(
+          `R2 PUT failed: status=${uploadResponse.status} statusText="${uploadResponse.statusText}" host="${safeHost}"`
+        );
         throw new Error(
-          "Upload to Cloudflare Stream failed. Check the file size and try again."
+          `Upload to storage failed (HTTP ${uploadResponse.status}). Check your R2 CORS configuration and try again.`
         );
       }
 
       setUploadProgress((prev) => ({ ...prev, [fileId]: 85 }));
 
+      // Tell our server the upload finished so it can verify via HeadObject
+      // and save the lightweight metadata record.
       const completeResponse = await fetchWithCsrf(
         csrfToken,
         "/api/uploads/complete",
@@ -403,8 +358,7 @@ function DragDropZone({
 
         <p className={styles.dropDesc}>
           Click or drag video files to upload. Files go directly and privately to
-          Cloudflare Stream. Supports MP4, MOV, WebM video up to 200 MB per file
-          on {planName}.
+          Cloudflare R2 storage. Supports MP4, MOV, WebM video up to 2 GB per file.
         </p>
 
         {isUploading && Object.values(uploadProgress).length > 0 && (
@@ -444,505 +398,7 @@ function DragDropZone({
   );
 }
 
-/* ── Audio upload (R2) ── */
-
-interface AudioUploadSectionProps {
-  csrfToken: string;
-  maxUploadBytes: number;
-  planName: string;
-  maxUploadLabel: string;
-  buttonText: string;
-  accept: string;
-}
-
-function AudioUploadSection({
-  csrfToken,
-  maxUploadBytes,
-  planName,
-  maxUploadLabel,
-  buttonText,
-  accept,
-}: AudioUploadSectionProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  async function handleFileSelect(files: FileList | null) {
-    if (!files) return;
-    const file = files.item(0);
-    if (file) {
-      processFile(file);
-    }
-  }
-
-  function validateFile(
-    file: File
-  ): { ok: true; mimeType: string } | { ok: false; message: string } {
-    const ext = getFileExtension(file.name);
-    if (!ext || !AUDIO_EXTENSIONS.has(ext)) {
-      return {
-        ok: false,
-        message: `Unsupported audio file "${file.name}". Allowed: MP3, WAV, M4A, AAC.`,
-      };
-    }
-
-    if (file.size > maxUploadBytes) {
-      return {
-        ok: false,
-        message: `File exceeds the ${planName} plan upload limit of ${maxUploadLabel} per file.`,
-      };
-    }
-
-    return { ok: true, mimeType: AUDIO_MIME_BY_EXTENSION[ext] ?? file.type };
-  }
-
-  async function processFile(file: File) {
-    const validation = validateFile(file);
-    if (!validation.ok) {
-      setUploadError(validation.message);
-      setTimeout(() => setUploadError(null), 5000);
-      return;
-    }
-
-    const mimeType = validation.mimeType;
-
-    setUploadError(null);
-    setStatusMessage(null);
-    setIsUploading(true);
-    setUploadProgress(0);
-
-    try {
-      setStatusMessage("Preparing audio upload…");
-      setUploadProgress(5);
-
-      const presignResponse = await fetchWithCsrf(
-        csrfToken,
-        "/api/uploads/audio/presign",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            fileName: file.name,
-            title: file.name,
-            mimeType,
-            fileSize: file.size,
-          }),
-        }
-      );
-
-      if (!presignResponse.ok) {
-        const errorBody = await presignResponse.json().catch(() => ({}));
-        throw new Error(
-          errorBody.error?.message || "Failed to start the audio upload."
-        );
-      }
-
-      const presignData = await presignResponse.json();
-      const { assetId, r2Key, uploadUrl } = presignData.data;
-
-      setStatusMessage("Uploading audio to Cloudflare R2…");
-      setUploadProgress(20);
-
-      await putFileWithProgress(uploadUrl, file, (loaded, total) => {
-        const pct = 20 + Math.round((loaded / total) * 60);
-        setUploadProgress(Math.min(pct, 80));
-      });
-
-      setStatusMessage("Finalizing audio upload…");
-      setUploadProgress(85);
-
-      const completeResponse = await fetchWithCsrf(
-        csrfToken,
-        "/api/uploads/audio/complete",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ assetId, r2Key }),
-        }
-      );
-
-      if (!completeResponse.ok) {
-        const errorBody = await completeResponse.json().catch(() => ({}));
-        throw new Error(
-          errorBody.error?.message || "Failed to finish the audio upload."
-        );
-      }
-
-      setUploadProgress(100);
-      setStatusMessage(
-        "Audio uploaded to Cloudflare R2. The asset is ready in All Assets."
-      );
-    } catch (error) {
-      setUploadError(
-        error instanceof Error ? error.message : "Audio upload failed."
-      );
-    } finally {
-      setIsUploading(false);
-      setTimeout(() => {
-        setUploadProgress(0);
-        setUploadError(null);
-        setStatusMessage(null);
-      }, 5000);
-    }
-  }
-
-  function putFileWithProgress(
-    url: string,
-    file: File,
-    onProgress: (loaded: number, total: number) => void
-  ): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", url, true);
-      xhr.setRequestHeader("Content-Type", file.type);
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          onProgress(event.loaded, event.total);
-        }
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
-        } else {
-          reject(new Error(`R2 upload failed with status ${xhr.status}`));
-        }
-      };
-      xhr.onerror = () => {
-        reject(new Error("R2 upload failed. Check your network and try again."));
-      };
-      xhr.ontimeout = () => {
-        reject(new Error("R2 upload timed out. Try again."));
-      };
-      xhr.send(file);
-    });
-  }
-
-  function handleClick() {
-    fileInputRef.current?.click();
-  }
-
-  return (
-    <div>
-      {uploadError ? (
-        <p className={styles.formError} role="alert">
-          {uploadError}
-        </p>
-      ) : null}
-
-      {statusMessage ? (
-        <p className={styles.linkStatus} role="status" aria-live="polite">
-          {statusMessage}
-        </p>
-      ) : null}
-
-      <p className={styles.dropDesc}>
-        Select an audio file (MP3, WAV, M4A, AAC). It goes directly and
-        privately to Cloudflare R2 via a short-lived presigned PUT URL.
-      </p>
-
-      <p className={styles.dropDesc}>
-        Up to {maxUploadLabel} per file on {planName}. No audio bytes pass
-        through fluxAi servers.
-      </p>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={accept}
-        onChange={(e) => handleFileSelect(e.target.files)}
-        aria-hidden="true"
-        style={{ display: "none" }}
-      />
-
-      <div className={styles.linkActions}>
-        <Button
-          type="button"
-          variant="primary"
-          size="md"
-          disabled={isUploading}
-          onClick={handleClick}
-        >
-          {buttonText}
-        </Button>
-        {isUploading && (
-          <div className={styles.uploadingBar}>
-            <div
-              className={styles.uploadingFill}
-              style={{ width: `${uploadProgress}%` }}
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ── Large video tus ── */
-
-interface LargeVideoSectionProps {
-  csrfToken: string;
-  maxUploadBytes: number;
-  planName: string;
-  maxUploadLabel: string;
-  buttonText: string;
-  accept: string;
-}
-
-function LargeVideoSection({
-  csrfToken,
-  maxUploadBytes,
-  planName,
-  maxUploadLabel,
-  buttonText,
-  accept,
-}: LargeVideoSectionProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  async function handleFileSelect(files: FileList | null) {
-    if (!files) return;
-    const file = files.item(0);
-    if (file) {
-      processFile(file);
-    }
-  }
-
-  function validateFile(
-    file: File
-  ): { ok: true; mimeType: string } | { ok: false; message: string } {
-    const ext = getFileExtension(file.name);
-    if (!ext || !VIDEO_EXTENSIONS.has(ext)) {
-      return {
-        ok: false,
-        message: `Unsupported video file "${file.name}". Allowed: MP4, MOV, WebM.`,
-      };
-    }
-
-    if (file.size <= MAX_DIRECT_UPLOAD_BYTES) {
-      return {
-        ok: false,
-        message: `This mode is for large videos (>200 MB). "${file.name}" is smaller; use the "Video (≤200 MB)" mode instead.`,
-      };
-    }
-
-    if (file.size > maxUploadBytes) {
-      return {
-        ok: false,
-        message: `File exceeds the ${planName} plan upload limit of ${maxUploadLabel} per file.`,
-      };
-    }
-
-    return { ok: true, mimeType: VIDEO_MIME_BY_EXTENSION[ext] ?? file.type };
-  }
-
-  async function processFile(file: File) {
-    const validation = validateFile(file);
-    if (!validation.ok) {
-      setUploadError(validation.message);
-      setTimeout(() => setUploadError(null), 5000);
-      return;
-    }
-
-    const mimeType = validation.mimeType;
-
-    setUploadError(null);
-    setStatusMessage(null);
-    setIsUploading(true);
-    setUploadProgress(0);
-
-    try {
-      setStatusMessage("Preparing large video upload…");
-      setUploadProgress(5);
-
-      const presignResponse = await fetchWithCsrf(
-        csrfToken,
-        "/api/uploads/video/presign",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            fileName: file.name,
-            title: file.name,
-            mimeType,
-            fileSize: file.size,
-          }),
-        }
-      );
-
-      if (!presignResponse.ok) {
-        const errorBody = await presignResponse.json().catch(() => ({}));
-        throw new Error(
-          errorBody.error?.message || "Failed to start the video upload."
-        );
-      }
-
-      const presignData = await presignResponse.json();
-      const { assetId, uid, tusUrl } = presignData.data;
-
-      setStatusMessage("Uploading video chunks to Cloudflare Stream…");
-      setUploadProgress(20);
-
-      await uploadWithTus(tusUrl, file, {
-        onProgress: (bytesSent, bytesTotal) => {
-          const pct = 20 + Math.round((bytesSent / bytesTotal) * 60);
-          setUploadProgress(Math.min(pct, 80));
-        },
-        onSuccess: () => {
-          setUploadProgress(85);
-          setStatusMessage("Finalizing video upload…");
-        },
-        onError: (error: Error) => {
-          throw error;
-        },
-      });
-
-      const completeResponse = await fetchWithCsrf(
-        csrfToken,
-        "/api/uploads/video/complete",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ assetId, uid }),
-        }
-      );
-
-      if (!completeResponse.ok) {
-        const errorBody = await completeResponse.json().catch(() => ({}));
-        throw new Error(
-          errorBody.error?.message || "Failed to finish the video upload."
-        );
-      }
-
-      setUploadProgress(100);
-      setStatusMessage(
-        "Large video uploaded to Cloudflare Stream via tus. The asset is ready in All Assets."
-      );
-    } catch (error) {
-      setUploadError(
-        error instanceof Error ? error.message : "Video upload failed."
-      );
-    } finally {
-      setIsUploading(false);
-      setTimeout(() => {
-        setUploadProgress(0);
-        setUploadError(null);
-        setStatusMessage(null);
-      }, 5000);
-    }
-  }
-
-  function uploadWithTus(
-    tusUrl: string,
-    file: File,
-    callbacks: {
-      onProgress: (bytesSent: number, bytesTotal: number) => void;
-      onSuccess: () => void;
-      onError: (error: Error) => void;
-    }
-  ): Promise<void> {
-    return new Promise((resolve, reject) => {
-      import("tus-js-client").then(({ default: Tus }) => {
-        const upload = new Tus.Upload(file, {
-          endpoint: tusUrl,
-          uploadUrl: tusUrl,
-          chunkSize: 5 * 1024 * 1024,
-          retryDelays: [0, 1000, 3000, 5000],
-          onError: (error: Error) => {
-            callbacks.onError(error);
-            reject(error);
-          },
-          onProgress: (bytesSent: number, bytesTotal: number) => {
-            callbacks.onProgress(bytesSent, bytesTotal);
-          },
-          onSuccess: () => {
-            callbacks.onSuccess();
-            resolve();
-          },
-        });
-
-        upload.start();
-      }).catch((error: Error) => {
-        callbacks.onError(error);
-        reject(error);
-      });
-    });
-  }
-
-  function handleClick() {
-    fileInputRef.current?.click();
-  }
-
-  return (
-    <div>
-      {uploadError ? (
-        <p className={styles.formError} role="alert">
-          {uploadError}
-        </p>
-      ) : null}
-
-      {statusMessage ? (
-        <p className={styles.linkStatus} role="status" aria-live="polite">
-          {statusMessage}
-        </p>
-      ) : null}
-
-      <p className={styles.dropDesc}>
-        Select a large video file (MP4, MOV, WebM). Upload uses Cloudflare
-        Stream tus resumable protocol with chunking, pause/resume, and
-        automatic retry.
-      </p>
-
-      <p className={styles.dropDesc}>
-        For files over 200 MB up to {maxUploadLabel} per file on {planName}.
-        Smaller videos use the &quot;Video (≤200 MB)&quot; mode.
-      </p>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={accept}
-        onChange={(e) => handleFileSelect(e.target.files)}
-        aria-hidden="true"
-        style={{ display: "none" }}
-      />
-
-      <div className={styles.linkActions}>
-        <Button
-          type="button"
-          variant="primary"
-          size="md"
-          disabled={isUploading}
-          onClick={handleClick}
-        >
-          {buttonText}
-        </Button>
-        {isUploading && (
-          <div className={styles.uploadingBar}>
-            <div
-              className={styles.uploadingFill}
-              style={{ width: `${uploadProgress}%` }}
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ── Link upload ── */
+/* ── Link upload (any size) ── */
 
 interface LinkUploadSectionProps {
   csrfToken: string;

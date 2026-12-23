@@ -6,14 +6,9 @@ import {
   type MediaKind,
 } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { getServerEnv } from "@/lib/config/env";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
 import { getCurrentPlanForWorkspace } from "@/lib/plans/current-plan";
-import {
-  getCloudflareStream,
-  CloudflareStreamConfigError,
-  type CloudflareStream,
-} from "@/lib/providers/cloudflare-stream";
+import { getR2Storage } from "@/lib/storage/r2-storage";
 import {
   isSupportedUploadMimeType,
   mediaKindForUploadMimeType,
@@ -31,10 +26,7 @@ export const DOWNLOAD_EXPIRY_SECONDS = 15 * 60;
 /** Raw source media must be gone within 24 hours even if no job runs. */
 export const RAW_MEDIA_PURGE_HOURS = 24;
 
-/** Cloudflare Stream caps direct creator uploads at 10 hours. */
-const MAX_CLOUDFLARE_DURATION_SECONDS = 36_000;
-
-const CLOUDFLARE_STREAM_PROVIDER = "cloudflare-stream";
+const R2_STORAGE_PROVIDER = "r2";
 
 export interface UploadSessionAssetDto {
   id: string;
@@ -65,6 +57,7 @@ export type UploadSessionErrorCode =
   | "FILE_TOO_LARGE"
   | "PROJECT_NOT_FOUND"
   | "STORAGE_NOT_CONFIGURED"
+  | "R2_STORAGE_ERROR"
   | "UPLOAD_SESSION_FAILED"
   | "UPLOAD_NOT_FOUND"
   | "UPLOAD_NOT_READY"
@@ -110,50 +103,38 @@ interface CompleteUploadInput {
 }
 
 interface UploadSessionDeps {
-  stream: CloudflareStream;
+  r2: ReturnType<typeof getR2Storage>;
 }
 
-async function resolveStream(
+async function resolveR2(
   deps?: Partial<UploadSessionDeps>
-): Promise<CloudflareStream | null> {
-  if (deps?.stream) {
-    return deps.stream;
+) {
+  if (deps?.r2) {
+    return deps.r2;
   }
 
   try {
-    return getCloudflareStream();
+    return getR2Storage();
   } catch (error) {
-    if (error instanceof CloudflareStreamConfigError) {
+    if (error instanceof Error && error.message.includes("not configured")) {
       return null;
     }
     throw error;
   }
 }
 
-function buildAllowedOrigins(): string[] | undefined {
-  try {
-    const url = new URL(getServerEnv().APP_URL);
-    return url.host ? [url.host] : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-function metaString(
-  meta: Record<string, unknown>,
-  key: string
-): string | null {
-  const value = meta[key];
-  if (typeof value === "string" && value.trim().length > 0) {
-    return value.trim();
-  }
-  return null;
+function buildR2Key(
+  workspaceId: string,
+  fileName: string
+): string {
+  const extension = fileName.includes(".")
+    ? `.${fileName.split(".").pop()?.toLowerCase() ?? "mp4"}`
+    : ".mp4";
+  const safeName = sanitizeFileName(fileName).replace(/\.[^.]+$/, "");
+  const cuid = globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `media/${workspaceId}/${safeName}-${cuid}${extension}`;
 }
 
 async function markUploadFailed(
@@ -179,8 +160,8 @@ async function markUploadFailed(
 }
 
 /**
- * Create a Cloudflare Stream direct creator upload URL and a pending asset row.
- * The browser uploads the file straight to Cloudflare, so no audio/video bytes
+ * Create an R2 presigned PUT URL and a pending asset row.
+ * The browser uploads the file straight to R2, so no audio/video bytes
  * pass through the Next.js server or the database.
  */
 export async function createUploadSession(
@@ -193,9 +174,9 @@ export async function createUploadSession(
     return { ok: false, code: "UNSUPPORTED_FILE_TYPE", correlationId };
   }
 
-  const stream = await resolveStream(deps);
-  if (!stream) {
-    logEvent("error", "Cloudflare Stream is not configured", {
+  const r2 = await resolveR2(deps);
+  if (!r2) {
+    logEvent("error", "Cloudflare R2 is not configured", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.presign",
@@ -223,89 +204,69 @@ export async function createUploadSession(
     }
   }
 
-  const maxDurationSeconds = Math.min(
-    MAX_CLOUDFLARE_DURATION_SECONDS,
-    Math.max(1, Math.round(plan.maxSourceMinutesPerProject * 60))
+  const kind: MediaKind = mediaKindForUploadMimeType(input.mimeType);
+  const purgeAfter = new Date(
+    Date.now() + RAW_MEDIA_PURGE_HOURS * 60 * 60 * 1000
   );
-  const expiresAt = new Date(
-    Date.now() + PRESIGN_EXPIRY_SECONDS * 1000
-  ).toISOString();
-  const title = (input.title?.trim() || input.fileName).slice(0, 200);
-  const meta: Record<string, string> = {
-    name: sanitizeFileName(input.fileName),
-    title,
-    mimeType: input.mimeType,
-    workspaceId: input.workspaceId,
-    uploadedById: input.userId,
-  };
-  if (input.projectId) {
-    meta.projectId = input.projectId;
-  }
+  const r2Key = buildR2Key(input.workspaceId, input.fileName);
 
+  let presigned;
   try {
-    const directUpload = await stream.createDirectUpload({
-      maxDurationSeconds,
-      expiry: expiresAt,
-      allowedOrigins: buildAllowedOrigins(),
-      creator: input.userId,
-      meta,
-      requireSignedURLs: true,
-    });
-
-    const kind: MediaKind = mediaKindForUploadMimeType(input.mimeType);
-    const purgeAfter = new Date(
-      Date.now() + RAW_MEDIA_PURGE_HOURS * 60 * 60 * 1000
+    presigned = await r2.getPresignedPutUrl(
+      r2Key,
+      input.mimeType,
+      PRESIGN_EXPIRY_SECONDS
     );
-
-    const asset = await prisma.mediaAsset.create({
-      data: {
-        workspaceId: input.workspaceId,
-        projectId: input.projectId ?? null,
-        kind,
-        status: MediaStatus.PENDING,
-        storageProvider: CLOUDFLARE_STREAM_PROVIDER,
-        storageKey: directUpload.uid,
-        mimeType: input.mimeType,
-        sizeBytes: BigInt(input.sizeBytes),
-        purgeAfter,
-      },
-      select: { id: true },
-    });
-
-    logEvent("info", "Cloudflare Stream direct upload created", {
-      correlationId,
-      workspaceId: input.workspaceId,
-      userId: input.userId,
-      action: "uploads.presign",
-      assetId: asset.id,
-      uid: directUpload.uid,
-      mimeType: input.mimeType,
-      sizeBytes: input.sizeBytes,
-    });
-
-    return {
-      ok: true,
-      data: {
-        assetId: asset.id,
-        uid: directUpload.uid,
-        uploadURL: directUpload.uploadURL,
-        expiresAt,
-      },
-    };
   } catch (error) {
-    logEvent("error", "Upload session creation failed", {
+    logEvent("error", "R2 presigned PUT URL generation failed", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.presign",
-      errorCode: "UPLOAD_SESSION_FAILED",
+      errorCode: "R2_STORAGE_ERROR",
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return { ok: false, code: "UPLOAD_SESSION_FAILED", correlationId };
+    return { ok: false, code: "R2_STORAGE_ERROR", correlationId };
   }
+
+  const asset = await prisma.mediaAsset.create({
+    data: {
+      workspaceId: input.workspaceId,
+      projectId: input.projectId ?? null,
+      kind,
+      status: MediaStatus.PENDING,
+      storageProvider: R2_STORAGE_PROVIDER,
+      storageKey: r2Key,
+      mimeType: input.mimeType,
+      sizeBytes: BigInt(input.sizeBytes),
+      purgeAfter,
+    },
+    select: { id: true },
+  });
+
+  logEvent("info", "R2 presigned upload created", {
+    correlationId,
+    workspaceId: input.workspaceId,
+    userId: input.userId,
+    action: "uploads.presign",
+    assetId: asset.id,
+    r2Key,
+    mimeType: input.mimeType,
+    sizeBytes: input.sizeBytes,
+  });
+
+  return {
+    ok: true,
+    data: {
+      assetId: asset.id,
+      uid: r2Key,
+      uploadURL: presigned.uploadUrl,
+      expiresAt: presigned.expiresAt,
+    },
+  };
 }
 
 /**
- * Read the processed Cloudflare Stream metadata and persist only the lightweight
+ * Verify the R2 object exists via HeadObject and persist the lightweight
  * asset/project rows. No binary media is ever written to PostgreSQL.
  */
 export async function completeUpload(
@@ -318,8 +279,8 @@ export async function completeUpload(
     return { ok: false, code: "UPLOAD_NOT_FOUND", correlationId };
   }
 
-  const stream = await resolveStream(deps);
-  if (!stream) {
+  const r2 = await resolveR2(deps);
+  if (!r2) {
     return { ok: false, code: "STORAGE_NOT_CONFIGURED", correlationId };
   }
 
@@ -327,7 +288,7 @@ export async function completeUpload(
   const asset = await prisma.mediaAsset.findFirst({
     where: {
       workspaceId: input.workspaceId,
-      storageProvider: CLOUDFLARE_STREAM_PROVIDER,
+      storageProvider: R2_STORAGE_PROVIDER,
       ...(input.assetId ? { id: input.assetId } : {}),
       ...(input.uid ? { storageKey: input.uid } : {}),
     },
@@ -370,90 +331,51 @@ export async function completeUpload(
     return { ok: false, code: "UPLOAD_ALREADY_COMPLETED", correlationId };
   }
 
-  let video = await stream.getVideo(asset.storageKey);
-  // If the browser already uploaded, Cloudflare may still be probing the file.
-  // Wait briefly for duration/readiness before giving up on the upload.
-  for (
-    let attempt = 0;
-    attempt < 2 && video?.statusState === "pendingupload";
-    attempt += 1
-  ) {
-    await sleep(400 * (attempt + 1));
-    video = await stream.getVideo(asset.storageKey);
-  }
-  const processingStates = new Set(["downloading", "queued", "inprogress"]);
-  for (
-    let attempt = 0;
-    attempt < 4 && video && processingStates.has(video.statusState);
-    attempt += 1
-  ) {
-    await sleep(500 * (attempt + 1));
-    video = await stream.getVideo(asset.storageKey);
-  }
-
-  if (!video) {
-    logEvent("warn", "Cloudflare Stream video was not found", {
+  // Link uploads create an asset with r2Key "pending:<projectId>" and the
+  // background worker replaces it with the real R2 key once the media has
+  // been downloaded and uploaded. If the key still starts with "pending:",
+  // the worker hasn't finished yet — return NOT_READY so the client keeps
+  // polling instead of failing on a nonexistent object.
+  if (asset.storageKey.startsWith("pending:")) {
+    logEvent("info", "Link upload ingest still in progress, worker has not uploaded the object yet", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.complete",
       assetId: asset.id,
-      uid: asset.storageKey,
+      r2Key: asset.storageKey,
+    });
+    return { ok: false, code: "UPLOAD_NOT_READY", correlationId };
+  }
+
+  // Verify the object exists in R2 via HeadObject.
+  let head;
+  try {
+    head = await r2.headObject(asset.storageKey);
+  } catch (error) {
+    logEvent("warn", "R2 object not found during upload completion", {
+      correlationId,
+      workspaceId: input.workspaceId,
+      action: "uploads.complete",
+      assetId: asset.id,
+      r2Key: asset.storageKey,
+      errorName: error instanceof Error ? error.name : "UnknownError",
     });
     return { ok: false, code: "UPLOAD_NOT_FOUND", correlationId };
   }
 
-  if (video.statusState === "error") {
-    await markUploadFailed(asset, "UPLOAD_VERIFICATION_FAILED");
-    logEvent("warn", "Cloudflare Stream rejected the upload", {
-      correlationId,
-      workspaceId: input.workspaceId,
-      action: "uploads.complete",
-      assetId: asset.id,
-      uid: asset.storageKey,
-      errorCode: video.errorReasonCode ?? "STREAM_PROCESSING_ERROR",
-    });
-    return { ok: false, code: "UPLOAD_VERIFICATION_FAILED", correlationId };
-  }
-
-  if (
-    video.statusState === "pendingupload" ||
-    processingStates.has(video.statusState) ||
-    !video.readyToStream
-  ) {
-    return { ok: false, code: "UPLOAD_NOT_READY", correlationId };
-  }
-
   const plan = await getCurrentPlanForWorkspace(input.workspaceId);
   const planUploadLimit = BigInt(plan.maxUploadBytes);
-  const actualSize =
-    video.sizeBytes !== null && video.sizeBytes > 0
-      ? BigInt(video.sizeBytes)
-      : asset.sizeBytes;
-  const durationMs =
-    video.durationSeconds !== null
-      ? Math.round(video.durationSeconds * 1000)
-      : null;
+  const actualSize = BigInt(head.contentLength);
 
-  if (actualSize !== null && actualSize > planUploadLimit) {
-    await stream.deleteVideo(asset.storageKey).catch((error: unknown) => {
-      logEvent("error", "Could not delete oversized Cloudflare Stream video", {
-        correlationId,
-        workspaceId: input.workspaceId,
-        action: "uploads.complete",
-        assetId: asset.id,
-        uid: asset.storageKey,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-    });
-
+  if (actualSize > planUploadLimit) {
     await markUploadFailed(asset, "FILE_TOO_LARGE");
 
-    logEvent("warn", "Upload rejected after Cloudflare Stream verification", {
+    logEvent("warn", "Upload rejected after R2 size verification", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.complete",
       assetId: asset.id,
-      uid: asset.storageKey,
+      r2Key: asset.storageKey,
       declaredSize: asset.sizeBytes?.toString() ?? null,
       actualSize: actualSize.toString(),
       maxUploadBytes: plan.maxUploadBytes,
@@ -462,41 +384,7 @@ export async function completeUpload(
     return { ok: false, code: "FILE_TOO_LARGE", correlationId };
   }
 
-  const maxDurationMs = plan.maxSourceMinutesPerProject * 60_000;
-  if (durationMs !== null && durationMs > maxDurationMs) {
-    await stream.deleteVideo(asset.storageKey).catch((error: unknown) => {
-      logEvent("error", "Could not delete overlong Cloudflare Stream video", {
-        correlationId,
-        workspaceId: input.workspaceId,
-        action: "uploads.complete",
-        assetId: asset.id,
-        uid: asset.storageKey,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-    });
-
-    await markUploadFailed(asset, "SOURCE_TOO_LONG");
-
-    logEvent("warn", "Upload rejected for exceeding plan duration", {
-      correlationId,
-      workspaceId: input.workspaceId,
-      action: "uploads.complete",
-      assetId: asset.id,
-      uid: asset.storageKey,
-      durationMs,
-      maxDurationMs,
-    });
-
-    return { ok: false, code: "SOURCE_TOO_LONG", correlationId };
-  }
-
-  const sourceUrl =
-    video.previewUrl ?? video.hlsUrl ?? video.dashUrl ?? null;
-  const title = (
-    metaString(video.meta, "title") ??
-    metaString(video.meta, "name") ??
-    "Untitled upload"
-  ).slice(0, 200);
+  const title = (asset.mimeType.startsWith("audio/") ? "Untitled audio" : "Untitled video").slice(0, 200);
   const sourceType =
     asset.kind === "SOURCE_AUDIO" ? SourceType.AUDIO : SourceType.VIDEO;
 
@@ -511,7 +399,7 @@ export async function completeUpload(
         data: {
           status: MediaStatus.READY,
           sizeBytes: actualSize,
-          durationMs,
+          durationMs: null,
           checksum: null,
         },
       });
@@ -565,9 +453,9 @@ export async function completeUpload(
           where: { id: asset.projectId, workspaceId: input.workspaceId },
           data: {
             status: ProjectStatus.READY,
-            sourceUrl: currentProject?.sourceUrl ?? sourceUrl,
-            sourcePlatform: CLOUDFLARE_STREAM_PROVIDER,
-            durationMs,
+            sourceUrl: currentProject?.sourceUrl ?? null,
+            sourcePlatform: R2_STORAGE_PROVIDER,
+            durationMs: null,
             processingCompletedAt: new Date(),
             errorCode: null,
             errorMessage: null,
@@ -594,9 +482,9 @@ export async function completeUpload(
             title,
             sourceType,
             status: ProjectStatus.READY,
-            sourceUrl,
-            sourcePlatform: CLOUDFLARE_STREAM_PROVIDER,
-            durationMs,
+            sourceUrl: null,
+            sourcePlatform: R2_STORAGE_PROVIDER,
+            durationMs: null,
             processingCompletedAt: new Date(),
           },
           select: {
@@ -638,16 +526,14 @@ export async function completeUpload(
       };
     });
 
-    logEvent("info", "Cloudflare Stream upload completed", {
+    logEvent("info", "R2 upload completed", {
       correlationId,
       workspaceId: input.workspaceId,
       userId: input.userId,
       action: "uploads.complete",
       assetId: completed.asset.id,
-      uid: asset.storageKey,
-      durationMs,
-      sizeBytes: actualSize?.toString() ?? null,
-      cloudflareStatus: video.statusState,
+      r2Key: asset.storageKey,
+      sizeBytes: actualSize.toString(),
     });
 
     return {
@@ -655,17 +541,17 @@ export async function completeUpload(
       data: {
         asset: completed.asset,
         project: completed.project,
-        sourceUrl: completed.project?.sourceUrl ?? sourceUrl,
+        sourceUrl: completed.project?.sourceUrl ?? null,
         uid: asset.storageKey,
       },
     };
   } catch (error) {
-    logEvent("error", "Cloudflare Stream metadata save failed", {
+    logEvent("error", "R2 metadata save failed", {
       correlationId,
       workspaceId: input.workspaceId,
       action: "uploads.complete",
       assetId: asset.id,
-      uid: asset.storageKey,
+      r2Key: asset.storageKey,
       errorCode: "UPLOAD_COMPLETE_FAILED",
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
