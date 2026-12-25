@@ -95,6 +95,15 @@ interface CreateUploadSessionInput {
   sizeBytes: number;
 }
 
+interface RetryUploadSessionInput {
+  workspaceId: string;
+  userId: string;
+  assetId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
 interface CompleteUploadInput {
   workspaceId: string;
   userId: string;
@@ -259,6 +268,125 @@ export async function createUploadSession(
     data: {
       assetId: asset.id,
       uid: r2Key,
+      uploadURL: presigned.uploadUrl,
+      expiresAt: presigned.expiresAt,
+    },
+  };
+}
+
+/**
+ * Retry a pending or failed upload by issuing a fresh presigned PUT URL for
+ * the asset's existing storage key and resetting the asset to PENDING.
+ */
+export async function createRetryUploadSession(
+  input: RetryUploadSessionInput,
+  deps?: Partial<UploadSessionDeps>
+): Promise<UploadSessionResult<CreatedUploadSession>> {
+  const correlationId = createCorrelationId();
+
+  if (!isSupportedUploadMimeType(input.mimeType)) {
+    return { ok: false, code: "UNSUPPORTED_FILE_TYPE", correlationId };
+  }
+
+  const r2 = await resolveR2(deps);
+  if (!r2) {
+    logEvent("error", "Cloudflare R2 is not configured", {
+      correlationId,
+      workspaceId: input.workspaceId,
+      action: "uploads.retry",
+      errorCode: "STORAGE_NOT_CONFIGURED",
+    });
+    return { ok: false, code: "STORAGE_NOT_CONFIGURED", correlationId };
+  }
+
+  const plan = await getCurrentPlanForWorkspace(input.workspaceId);
+  if (BigInt(input.sizeBytes) > BigInt(plan.maxUploadBytes)) {
+    return { ok: false, code: "FILE_TOO_LARGE", correlationId };
+  }
+
+  const asset = await prisma.mediaAsset.findFirst({
+    where: {
+      id: input.assetId,
+      workspaceId: input.workspaceId,
+      storageProvider: R2_STORAGE_PROVIDER,
+    },
+    select: {
+      id: true,
+      status: true,
+      kind: true,
+      storageKey: true,
+    },
+  });
+
+  if (!asset) {
+    return { ok: false, code: "UPLOAD_NOT_FOUND", correlationId };
+  }
+
+  if (asset.status !== MediaStatus.PENDING && asset.status !== MediaStatus.FAILED) {
+    return { ok: false, code: "UPLOAD_ALREADY_COMPLETED", correlationId };
+  }
+
+  const kind = mediaKindForUploadMimeType(input.mimeType);
+  if (kind !== asset.kind) {
+    return { ok: false, code: "UNSUPPORTED_FILE_TYPE", correlationId };
+  }
+
+  let presigned;
+  try {
+    presigned = await r2.getPresignedPutUrl(
+      asset.storageKey,
+      input.mimeType,
+      PRESIGN_EXPIRY_SECONDS
+    );
+  } catch (error) {
+    logEvent("error", "R2 retry presigned PUT URL generation failed", {
+      correlationId,
+      workspaceId: input.workspaceId,
+      action: "uploads.retry",
+      errorCode: "R2_STORAGE_ERROR",
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return { ok: false, code: "R2_STORAGE_ERROR", correlationId };
+  }
+
+  const purgeAfter = new Date(
+    Date.now() + RAW_MEDIA_PURGE_HOURS * 60 * 60 * 1000
+  );
+
+  const updated = await prisma.mediaAsset.updateMany({
+    where: {
+      id: asset.id,
+      workspaceId: input.workspaceId,
+      status: { in: [MediaStatus.PENDING, MediaStatus.FAILED] },
+    },
+    data: {
+      status: MediaStatus.PENDING,
+      mimeType: input.mimeType,
+      sizeBytes: BigInt(input.sizeBytes),
+      purgeAfter,
+    },
+  });
+
+  if (updated.count === 0) {
+    return { ok: false, code: "UPLOAD_ALREADY_COMPLETED", correlationId };
+  }
+
+  logEvent("info", "R2 retry presigned upload created", {
+    correlationId,
+    workspaceId: input.workspaceId,
+    userId: input.userId,
+    action: "uploads.retry",
+    assetId: asset.id,
+    r2Key: asset.storageKey,
+    mimeType: input.mimeType,
+    sizeBytes: input.sizeBytes,
+  });
+
+  return {
+    ok: true,
+    data: {
+      assetId: asset.id,
+      uid: asset.storageKey,
       uploadURL: presigned.uploadUrl,
       expiresAt: presigned.expiresAt,
     },

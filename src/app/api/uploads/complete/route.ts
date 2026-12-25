@@ -19,10 +19,12 @@ export const runtime = "nodejs";
 const completeSchema = z
   .object({
     assetId: z.string().cuid().optional(),
-    uid: z.string().min(1).max(64).optional(),
+    // `uid` is the R2 object key (e.g. "media/<workspaceId>/<name>-<uuid>.mp4"),
+    // which is much longer than a 64-character Cloudflare Stream uid.
+    uid: z.string().min(1).max(512).optional(),
   })
   .refine((data) => Boolean(data.assetId || data.uid), {
-    message: "Provide the asset id or Cloudflare Stream uid.",
+    message: "Provide the asset id or upload key.",
   });
 
 export async function POST(req: Request) {

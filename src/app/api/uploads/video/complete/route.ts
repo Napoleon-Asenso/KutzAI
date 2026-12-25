@@ -11,24 +11,18 @@ import { CSRF_HEADER_NAME } from "@/lib/security/csrf-token";
 import { validateCsrfTokenValue } from "@/lib/security/csrf";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createCorrelationId, logEvent } from "@/lib/observability/logger";
-import { prisma } from "@/lib/db/prisma";
-import { MediaStatus, ProjectStatus, SourceType } from "@prisma/client";
-import {
-  getCloudflareStream,
-  CloudflareStreamConfigError,
-  CloudflareStreamApiError,
-} from "@/lib/providers/cloudflare-stream";
+import { completeUpload } from "@/server/services/upload-session-service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const videoCompleteSchema = z.object({
-  assetId: z.string().cuid(),
-  uid: z.string().min(1).max(64),
+  assetId: z.string().cuid().optional(),
+  // `uid` is the R2 object key (e.g. "media/<workspaceId>/<name>-<uuid>.mp4").
+  uid: z.string().min(1).max(512).optional(),
 });
 
 const COMPLETE_RATE_LIMIT = 60;
-const CLOUDFLARE_STREAM_PROVIDER = "cloudflare-stream";
 
 export async function POST(req: Request) {
   const correlationId = createCorrelationId();
@@ -72,282 +66,105 @@ export async function POST(req: Request) {
         400,
         "VALIDATION_ERROR",
         parsed.error.issues.map((issue) => issue.message).join("; "),
-        "Provide the asset id and Cloudflare uid, then try again.",
+        "Provide the asset id or upload key, then try again.",
         correlationId
       );
     }
 
-    const { assetId, uid } = parsed.data;
+    if (!parsed.data.assetId && !parsed.data.uid) {
+      return apiError(
+        400,
+        "VALIDATION_ERROR",
+        "Provide the asset id or upload key.",
+        "Upload the file again, then finish the upload.",
+        correlationId
+      );
+    }
 
-    const asset = await prisma.mediaAsset.findFirst({
-      where: {
-        id: assetId,
-        workspaceId: session.workspaceId,
-        storageProvider: CLOUDFLARE_STREAM_PROVIDER,
-        storageKey: uid,
-      },
-      select: {
-        id: true,
-        workspaceId: true,
-        projectId: true,
-        kind: true,
-        status: true,
-        mimeType: true,
-        sizeBytes: true,
-        createdAt: true,
-      },
+    const result = await completeUpload({
+      workspaceId: session.workspaceId,
+      userId: session.userId,
+      assetId: parsed.data.assetId,
+      uid: parsed.data.uid,
     });
 
-    if (!asset) {
-      return apiError(
-        404,
-        "UPLOAD_NOT_FOUND",
-        "The video upload could not be found.",
-        "Upload the file again.",
-        correlationId
-      );
-    }
-
-    if (asset.status === MediaStatus.READY) {
-      return NextResponse.json({
-        ok: true,
-        data: {
-          asset: {
-            id: asset.id,
-            workspaceId: asset.workspaceId,
-            projectId: asset.projectId,
-            kind: asset.kind,
-            status: asset.status,
-            storageProvider: CLOUDFLARE_STREAM_PROVIDER,
-            mimeType: asset.mimeType,
-            sizeBytes: asset.sizeBytes ? asset.sizeBytes.toString() : null,
-            createdAt: asset.createdAt.toISOString(),
-          },
-          project: null,
-          sourceUrl: null,
-          uid,
-        },
-      });
-    }
-
-    if (asset.status !== MediaStatus.PENDING) {
-      return apiError(
-        409,
-        "UPLOAD_ALREADY_COMPLETED",
-        "That upload already finished or failed.",
-        "Upload the file again to create a new copy.",
-        correlationId
-      );
-    }
-
-    const stream = getCloudflareStream();
-
-    let video;
-    try {
-      video = await stream.getVideo(uid);
-    } catch (error) {
-      if (error instanceof CloudflareStreamConfigError) {
-        return apiError(
-          500,
-          "STORAGE_NOT_CONFIGURED",
-          "Uploads are not configured yet.",
-          "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.",
-          correlationId
-        );
+    if (!result.ok) {
+      switch (result.code) {
+        case "UPLOAD_NOT_FOUND":
+          return apiError(
+            404,
+            "UPLOAD_NOT_FOUND",
+            "The video upload could not be found.",
+            "Upload the file again.",
+            correlationId
+          );
+        case "UPLOAD_NOT_READY":
+          return apiError(
+            409,
+            "UPLOAD_NOT_READY",
+            "The upload object has not reached storage yet.",
+            "Wait a moment, then finish the upload again.",
+            correlationId
+          );
+        case "UPLOAD_ALREADY_COMPLETED":
+          return apiError(
+            409,
+            "UPLOAD_ALREADY_COMPLETED",
+            "That upload already finished or failed.",
+            "Upload the file again to create a new copy.",
+            correlationId
+          );
+        case "FILE_TOO_LARGE":
+          return apiError(
+            413,
+            "FILE_TOO_LARGE",
+            "That video file is larger than your plan allows.",
+            "Compress the file or upgrade your plan.",
+            correlationId
+          );
+        case "STORAGE_NOT_CONFIGURED":
+          return apiError(
+            500,
+            "STORAGE_NOT_CONFIGURED",
+            "Uploads are not configured yet.",
+            "Set CLOUDFLARE_R2_ACCESS_KEY_ID, CLOUDFLARE_R2_SECRET_ACCESS_KEY, CLOUDFLARE_R2_BUCKET_NAME, and CLOUDFLARE_R2_ENDPOINT.",
+            correlationId
+          );
+        default:
+          logEvent("error", "Video upload completion failed", {
+            correlationId,
+            workspaceId: session.workspaceId,
+            action: "uploads.video-tus.complete",
+            errorCode: result.code,
+          });
+          return apiError(
+            500,
+            "UPLOAD_COMPLETE_FAILED",
+            "Could not finish the video upload.",
+            "Try again in a moment.",
+            correlationId
+          );
       }
-      throw error;
     }
 
-    if (!video) {
-      return apiError(
-        404,
-        "UPLOAD_NOT_FOUND",
-        "Cloudflare Stream could not find that video.",
-        "Upload the file again.",
-        correlationId
-      );
-    }
+    logEvent("info", "Video upload completed", {
+      correlationId,
+      workspaceId: session.workspaceId,
+      userId: session.userId,
+      action: "uploads.video-tus.complete",
+      assetId: result.data.asset.id,
+      uid: result.data.uid,
+    });
 
-    if (video.statusState === "error") {
-      await prisma.$transaction(async (tx) => {
-        await tx.mediaAsset.updateMany({
-          where: {
-            id: asset.id,
-            workspaceId: session.workspaceId,
-            status: MediaStatus.PENDING,
-          },
-          data: { status: MediaStatus.FAILED },
-        });
-        if (asset.projectId) {
-          await tx.project.updateMany({
-            where: { id: asset.projectId, workspaceId: session.workspaceId },
-            data: {
-              status: ProjectStatus.FAILED,
-              errorCode: video.errorReasonCode ?? "STREAM_PROCESSING_ERROR",
-              errorMessage: video.errorReasonText ?? null,
-            },
-          });
-        }
-      });
-
-      return apiError(
-        422,
-        "UPLOAD_VERIFICATION_FAILED",
-        "Cloudflare Stream could not process that video.",
-        "Use a supported, uncorrupted source.",
-        correlationId
-      );
-    }
-
-    if (
-      video.statusState === "pendingupload" ||
-      !video.readyToStream
-    ) {
-      return apiError(
-        409,
-        "UPLOAD_NOT_READY",
-        "Cloudflare Stream has not finished processing the video.",
-        "Wait a moment, then finish the upload again.",
-        correlationId
-      );
-    }
-
-    const durationMs =
-      video.durationSeconds !== null
-        ? Math.round(video.durationSeconds * 1000)
-        : null;
-
-    try {
-      const completed = await prisma.$transaction(async (tx) => {
-        const claimed = await tx.mediaAsset.updateMany({
-          where: {
-            id: asset.id,
-            workspaceId: session.workspaceId,
-            status: MediaStatus.PENDING,
-          },
-          data: {
-            status: MediaStatus.READY,
-            sizeBytes: video.sizeBytes !== null && video.sizeBytes > 0
-              ? BigInt(video.sizeBytes)
-              : asset.sizeBytes,
-            durationMs,
-            checksum: null,
-          },
-        });
-
-        if (claimed.count === 0) {
-          const existing = await tx.mediaAsset.findFirstOrThrow({
-            where: { id: asset.id, workspaceId: session.workspaceId },
-            select: {
-              id: true,
-              workspaceId: true,
-              projectId: true,
-              kind: true,
-              status: true,
-              storageProvider: true,
-              mimeType: true,
-              sizeBytes: true,
-              createdAt: true,
-            },
-          });
-          return {
-            asset: {
-              ...existing,
-              sizeBytes: existing.sizeBytes ? existing.sizeBytes.toString() : null,
-              createdAt: existing.createdAt.toISOString(),
-            },
-            project: null,
-          };
-        }
-
-        let projectRow = null;
-        if (asset.projectId) {
-          await tx.project.updateMany({
-            where: { id: asset.projectId, workspaceId: session.workspaceId },
-            data: {
-              status: ProjectStatus.READY,
-              sourceType: SourceType.VIDEO,
-              durationMs,
-              processingCompletedAt: new Date(),
-              errorCode: null,
-              errorMessage: null,
-            },
-          });
-          projectRow = await tx.project.findFirst({
-            where: { id: asset.projectId, workspaceId: session.workspaceId },
-            select: {
-              id: true,
-              title: true,
-              sourceType: true,
-              status: true,
-              sourceUrl: true,
-              sourcePlatform: true,
-              durationMs: true,
-              createdAt: true,
-            },
-          });
-        }
-
-        return {
-          asset: {
-            id: asset.id,
-            workspaceId: asset.workspaceId,
-            projectId: asset.projectId,
-            kind: asset.kind,
-            status: MediaStatus.READY,
-            storageProvider: CLOUDFLARE_STREAM_PROVIDER,
-            mimeType: asset.mimeType,
-            sizeBytes: asset.sizeBytes ? asset.sizeBytes.toString() : null,
-            createdAt: asset.createdAt.toISOString(),
-          },
-          project: projectRow
-            ? {
-                ...projectRow,
-                createdAt: projectRow.createdAt.toISOString(),
-              }
-            : null,
-        };
-      });
-
-      logEvent("info", "Cloudflare Stream tus upload completed", {
-        correlationId,
-        workspaceId: session.workspaceId,
-        userId: session.userId,
-        action: "uploads.video-tus.complete",
-        assetId: asset.id,
-        uid,
-        durationMs,
-        cloudflareStatus: video.statusState,
-      });
-
-      return NextResponse.json({
-        ok: true,
-        data: {
-          asset: completed.asset,
-          project: completed.project,
-          sourceUrl: null,
-          uid,
-        },
-      });
-    } catch (error) {
-      logEvent("error", "Video tus metadata save failed", {
-        correlationId,
-        workspaceId: session.workspaceId,
-        action: "uploads.video-tus.complete",
-        errorCode: "TUS_COMPLETE_FAILED",
-        errorName: error instanceof Error ? error.name : "UnknownError",
-        assetId,
-        uid,
-      });
-
-      return apiError(
-        500,
-        "TUS_COMPLETE_FAILED",
-        "Could not finish the video upload.",
-        "Try again in a moment.",
-        correlationId
-      );
-    }
+    return NextResponse.json({
+      ok: true,
+      data: {
+        asset: result.data.asset,
+        project: result.data.project,
+        sourceUrl: result.data.sourceUrl,
+        uid: result.data.uid,
+      },
+    });
   } catch (error) {
     if (error instanceof WorkspaceAuthError) {
       return apiError(
@@ -359,33 +176,16 @@ export async function POST(req: Request) {
       );
     }
 
-    if (error instanceof CloudflareStreamApiError) {
-      logEvent("warn", "Cloudflare Stream video completion failed", {
-        correlationId,
-        action: "uploads.video-tus.complete",
-        errorCode: "TUS_COMPLETE_FAILED",
-        providerStatus: error.status,
-        providerErrorCode: error.errorCode,
-      });
-      return apiError(
-        error.status === 404 ? 404 : 502,
-        "TUS_COMPLETE_FAILED",
-        "Could not finish the video upload.",
-        "Try again in a moment.",
-        correlationId
-      );
-    }
-
-    logEvent("error", "Video tus completion failed", {
+    logEvent("error", "Video upload completion threw", {
       correlationId,
       action: "uploads.video-tus.complete",
-      errorCode: "TUS_COMPLETE_FAILED",
+      errorCode: "UPLOAD_COMPLETE_FAILED",
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
 
     return apiError(
       500,
-      "TUS_COMPLETE_FAILED",
+      "UPLOAD_COMPLETE_FAILED",
       "Could not finish the video upload.",
       "Try again in a moment.",
       correlationId

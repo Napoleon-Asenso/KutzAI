@@ -177,6 +177,7 @@ export async function getAssetsPageData() {
       durationMs: true,
       storageProvider: true,
       createdAt: true,
+      project: { select: { sourceUrl: true, sourcePlatform: true } },
     },
   });
 

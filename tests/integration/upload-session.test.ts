@@ -80,6 +80,7 @@ describe(
   () => {
     let prisma: PrismaModule["prisma"];
     let createUploadSession: SessionModule["createUploadSession"];
+    let createRetryUploadSession: SessionModule["createRetryUploadSession"];
     let completeUpload: SessionModule["completeUpload"];
 
     const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -92,7 +93,7 @@ describe(
 
     before(async () => {
       ({ prisma } = await import("../../src/lib/db/prisma"));
-      ({ createUploadSession, completeUpload } = await import(
+      ({ createUploadSession, createRetryUploadSession, completeUpload } = await import(
         "../../src/server/services/upload-session-service"
       ));
 
@@ -516,6 +517,102 @@ describe(
       }
       assert.equal(second.data.asset.status, "READY");
       assert.equal(second.data.asset.sizeBytes, "777");
+    });
+
+    it("reissues a presigned PUT URL when retrying a pending upload", async () => {
+      const fake = createFakeR2();
+      const created = await createUploadSession(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          fileName: "retry.mp3",
+          mimeType: "audio/mpeg",
+          sizeBytes: 1024,
+        },
+        { r2: fake.r2 }
+      );
+      assert.equal(created.ok, true);
+      if (!created.ok) {
+        return;
+      }
+      assetIds.push(created.data.assetId);
+
+      const retried = await createRetryUploadSession(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          assetId: created.data.assetId,
+          fileName: "retry.mp3",
+          mimeType: "audio/mpeg",
+          sizeBytes: 2048,
+        },
+        { r2: fake.r2 }
+      );
+
+      assert.equal(retried.ok, true);
+      if (!retried.ok) {
+        return;
+      }
+      assert.equal(retried.data.assetId, created.data.assetId);
+      assert.equal(retried.data.uid, created.data.uid);
+      assert.equal(fake.presignedPutUrls.length, 2);
+
+      const row = await prisma.mediaAsset.findUniqueOrThrow({
+        where: { id: created.data.assetId },
+        select: { status: true, sizeBytes: true },
+      });
+      assert.equal(row.status, "PENDING");
+      assert.equal(row.sizeBytes?.toString(), "2048");
+    });
+
+    it("refuses to retry an upload that is already ready", async () => {
+      const fake = createFakeR2();
+      const created = await createUploadSession(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          fileName: "ready.mp3",
+          mimeType: "audio/mpeg",
+          sizeBytes: 555,
+        },
+        { r2: fake.r2 }
+      );
+      assert.equal(created.ok, true);
+      if (!created.ok) {
+        return;
+      }
+      assetIds.push(created.data.assetId);
+      fake.setObject(created.data.uid, 555, "audio/mpeg");
+
+      const completed = await completeUpload(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          assetId: created.data.assetId,
+        },
+        { r2: fake.r2 }
+      );
+      assert.equal(completed.ok, true);
+      const presignsAfterComplete = fake.presignedPutUrls.length;
+
+      const retried = await createRetryUploadSession(
+        {
+          workspaceId: workspaceA,
+          userId: userIds[0] as string,
+          assetId: created.data.assetId,
+          fileName: "ready.mp3",
+          mimeType: "audio/mpeg",
+          sizeBytes: 555,
+        },
+        { r2: fake.r2 }
+      );
+
+      assert.equal(retried.ok, false);
+      if (retried.ok) {
+        return;
+      }
+      assert.equal(retried.code, "UPLOAD_ALREADY_COMPLETED");
+      assert.equal(fake.presignedPutUrls.length, presignsAfterComplete);
     });
   }
 );

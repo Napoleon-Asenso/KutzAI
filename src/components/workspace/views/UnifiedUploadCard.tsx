@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
@@ -136,6 +137,7 @@ function DragDropZone({
   buttonText,
   accept,
 }: DragDropZoneProps) {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -300,6 +302,7 @@ function DragDropZone({
       }
 
       setUploadProgress((prev) => ({ ...prev, [fileId]: 100 }));
+      router.refresh();
     } catch (error) {
       setUploadError(
         error instanceof Error ? error.message : "Upload failed."

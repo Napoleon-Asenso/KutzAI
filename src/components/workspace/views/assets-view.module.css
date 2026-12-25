@@ -227,6 +227,12 @@
   font-weight: var(--semantics-typography-font-style-semibold);
 }
 
+.sectionTitle:focus-visible {
+  outline: var(--semantics-border-width-2) solid var(--theme-color-outline-focus);
+  outline-offset: var(--semantics-spacing-2);
+  border-radius: var(--semantics-shape-corner-extra-small);
+}
+
 .assetGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -235,46 +241,139 @@
 
 .assetCard {
   display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--semantics-spacing-16);
+  flex-direction: column;
   height: 100%;
+  padding: 0;
+  overflow: hidden;
 }
 
-.assetBody {
+.assetPreviewFrame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background-color: var(--theme-color-surface-container-highest);
+  overflow: hidden;
+}
+
+.assetPreview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: var(--theme-color-surface-container-highest);
+}
+
+.assetPreview:focus-visible {
+  outline: var(--semantics-border-width-2) solid var(--theme-color-outline-focus);
+  outline-offset: calc(-1 * var(--semantics-spacing-2));
+}
+
+.assetPreviewPlaceholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--semantics-spacing-56);
+  height: var(--semantics-spacing-56);
+  border-radius: var(--semantics-shape-corner-full);
+  background-color: var(--theme-color-surface-container);
+  color: var(--theme-color-primary);
+}
+
+.assetContent {
   display: flex;
   flex-direction: column;
-  gap: var(--semantics-spacing-8);
+  gap: var(--semantics-spacing-16);
+  padding: var(--semantics-spacing-20);
   flex: 1;
   min-width: 0;
 }
 
-.assetRight {
+.assetTitleRow {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--semantics-spacing-8);
+  gap: var(--semantics-spacing-12);
+  min-width: 0;
 }
 
-.assetInfo {
+.assetKind {
   display: flex;
   flex-direction: column;
-  gap: var(--semantics-spacing-4);
+  gap: var(--semantics-spacing-2);
+  min-width: 0;
 }
 
-.removeWrapper {
-  display: flex;
-  flex-direction: column;
-  gap: var(--semantics-spacing-4);
-  align-items: flex-start;
-}
-
-.statusText {
-  font-size: var(--semantics-typography-body-small-font-size);
-  color: var(--theme-color-on-surface-variant);
+.assetKindLabel {
   margin: 0;
+  font-size: var(--semantics-typography-title-small-font-size);
+  line-height: var(--semantics-typography-title-small-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+  overflow-wrap: anywhere;
+}
+
+.assetMime {
+  margin: 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.assetMeta {
+  display: flex;
+  gap: var(--semantics-spacing-24);
+  margin: 0;
+  padding-top: var(--semantics-spacing-12);
+  border-top: var(--semantics-spacing-1) solid var(--theme-color-outline-variant);
+}
+
+.assetMetaItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantics-spacing-2);
+  min-width: 0;
+}
+
+.assetMetaItem dt {
+  margin: 0;
+  font-size: var(--semantics-typography-label-small-font-size);
+  line-height: var(--semantics-typography-label-small-line-height);
+  color: var(--theme-color-on-surface-variant);
+}
+
+.assetMetaItem dd {
+  margin: 0;
+  font-size: var(--semantics-typography-body-medium-font-size);
+  line-height: var(--semantics-typography-body-medium-line-height);
+  font-weight: var(--semantics-typography-font-style-semibold);
+}
+
+.assetActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--semantics-spacing-8);
+  margin-top: auto;
+}
+
+.deleteButton {
+  color: var(--theme-color-error);
+}
+
+.deleteButton:hover:not(:disabled) {
+  background-color: var(--theme-color-error-container);
+  border-color: var(--theme-color-error);
+}
+
+.assetError {
+  margin: 0;
+  font-size: var(--semantics-typography-body-small-font-size);
+  line-height: var(--semantics-typography-body-small-line-height);
+  color: var(--theme-color-error);
+  overflow-wrap: anywhere;
 }
 
 .modeButtons {
